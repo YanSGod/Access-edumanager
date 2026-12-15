@@ -81,7 +81,11 @@ async function doLogin() {
         const res=await fetch(`${API_URL}/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:uid,password:pwd,role:role})});
         const d=await res.json();
         if(d.status==='success'){
-            currentUser=d; document.getElementById('loginSection').classList.add('d-none');
+            currentUser=d;
+            document.getElementById('avatar').textContent = d.name.slice(0,1);
+            document.querySelectorAll('.school-date').forEach(el => {
+                el.textContent = new Date().toLocaleDateString('zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'});
+            }); document.getElementById('loginSection').classList.add('d-none');
             if(d.role==='教师'){
                 document.getElementById('teacher-dashboard').classList.remove('d-none');
                 document.getElementById('t-welcome').innerText=`你好, ${d.name}`;
@@ -90,7 +94,6 @@ async function doLogin() {
                 document.getElementById('parent-dashboard').classList.remove('d-none');
                 loadParentData(d.id);
             }
-            showToast("登录成功");
         }else showToast(d.message, 'error');
     } catch(e){console.error(e); showToast("数据库连接失败", 'error');}
 }
@@ -103,6 +106,9 @@ async function initTeacherData() {
             const el=document.getElementById(id);
             if(el) el.innerHTML = el.options[0].outerHTML + courses.map(c=>`<option value="${escapeHtml(c.id)}" data-class="${escapeHtml(c.class_id)}">${escapeHtml(c.name)} (${escapeHtml(c.class_id)}班)</option>`).join('');
         });
+        for (const id of ['att_filter_course','score_filter_course']) {
+            if (courses.length) document.getElementById(id).value = courses[0].id;
+        }
         loadHomeworkList();
     }catch(e){console.error(e);}
 }
@@ -111,6 +117,7 @@ async function loadTeacherDashboardStats() {
     const res = await fetch(`${API_URL}/teacher/dashboard_stats?teacherID=${currentUser.id}`);
     const d = await res.json();
     if(d.status === 'success') {
+        document.getElementById('requests').textContent = d.unread_msgs;
         const dot = document.getElementById('bell-dot');
         if(d.unread_msgs > 0) { dot.classList.remove('d-none'); dot.innerText = ""; } else dot.classList.add('d-none');
         const wDiv = document.getElementById('warning-list');
@@ -128,6 +135,7 @@ async function loadStudents(sel) {
     tgt.innerHTML='<option>加载中...</option>';
     const res=await fetch(`${API_URL}/class/students?classID=${cls}`);
     const d=await res.json();
+    if (sel.options[sel.selectedIndex].getAttribute('data-class') !== cls) return;
     tgt.innerHTML='<option disabled selected>请选择学生...</option>'+d.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
     if(sel.id === 'score_course_select') loadCourseExams(sel.value);
 }
@@ -177,6 +185,9 @@ async function loadHomeworkList() {
     let url=`${API_URL}/homework?teacherID=${currentUser.id}`;
     const cid=v('hw_filter_course'); if(cid) url+=`&courseID=${cid}`;
     const res=await fetch(url); const d=await res.json();
+    if (!cid) renderDue('teacher-due', d.map(row => ({
+        course: row.课程名称, content: row.作业内容, due_date: row.截止日期
+    })));
     document.getElementById('homeworkList').innerHTML=d.map(h=>`<tr><td>${h.作业ID}</td><td>${escapeHtml(h.课程名称)}</td><td>${escapeHtml(h.作业内容)}</td><td>${h.布置日期} ~ ${h.截止日期}</td><td><button class="btn btn-sm btn-link p-0" onclick="openEdit('homework', ${h.作业ID}, this.closest('tr').cells[2].textContent, '${h.截止日期}')">修改</button><button class="btn btn-sm btn-link text-danger p-0 ms-2" onclick="doDelete('homework', ${h.作业ID})">删除</button></td></tr>`).join('');
 }
 
@@ -219,6 +230,7 @@ async function loadParentData(pid) {
     const res=await fetch(`${API_URL}/parent/dashboard?parentID=${pid}`);
     const d=await res.json();
     if(d.status!=='success') return showToast(d.message, 'error');
+    renderDue('parent-due', d.homework);
     pDataCache=d; parentScoreData = d.scores;
 
     document.getElementById('p-name').innerText=d.parent_name;
@@ -243,7 +255,7 @@ async function loadParentData(pid) {
 function renderParentChart() {
     const filterVal = document.getElementById('p_score_filter').value;
     const useScaled = document.getElementById('p_scaled').checked;
-    if(!filterVal) return;
+    if(!parentScoreData.length || !filterVal) return;
 
     // 这样 Chart.js 的 fill 渲染就不会因为倒序而出错（消除白线）
     let dataToShow = [...parentScoreData].filter(s => s.course_id == filterVal).reverse();
@@ -269,8 +281,8 @@ function renderParentChart() {
             {
                 label: useScaled?'我的成绩(折合)':'我的成绩(原始)',
                 data: studentData,
-                borderColor: '#4f46e5',
-                backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                borderColor: '#167762',
+                backgroundColor: 'rgba(22, 119, 98, 0.1)',
                 fill: 'origin',
                 tension: 0.3
             },
@@ -285,7 +297,7 @@ function renderParentChart() {
             }
         ],
         options: {
-            scales: { y: { ticks: { stepSize: 1, precision: 1 } } }
+            scales: { y: { ticks: { maxTicksLimit: 6, precision: 1 } } }
         }
     });
 }
@@ -486,4 +498,44 @@ function renderChart(id, t, d) {
     opts.plugins = { legend: { position: 'bottom' } };
     charts[id] = new Chart(document.getElementById(id), { type: t, data: d, options: opts });
 }
-function showPanel(id,btn){document.querySelectorAll('[id^="t-panel"]').forEach(e=>e.classList.add('d-none')); document.getElementById('t-panel-'+id).classList.remove('d-none'); document.querySelectorAll('.nav-link').forEach(e=>e.classList.remove('active')); btn.classList.add('active');}
+function showPanel(id,btn){
+    if (id === 'home') {
+        document.getElementById('hw_filter_course').value = '';
+        loadHomeworkList();
+        loadTeacherDashboardStats();
+        checkMsgs();
+    }
+    if (id === 'score') loadClassScores();
+    if (id === 'attendance') loadClassAttendance();
+    document.querySelectorAll('[id^="t-panel"]').forEach(el => el.classList.add('d-none'));
+    document.getElementById('t-panel-'+id).classList.remove('d-none');
+    document.querySelectorAll('.nav-link').forEach(el => el.classList.remove('active'));
+    btn.classList.add('active');
+}
+
+function openPanel(name) {
+    const panels = ['home','homework','attendance','score'];
+    showPanel(name, document.querySelectorAll('.sidebar .nav-link')[panels.indexOf(name)]);
+}
+
+function renderDue(target, tasks) {
+    const active = tasks.filter(row => row.due_date >= today())
+        .sort((a,b) => a.due_date.localeCompare(b.due_date));
+    const list = document.getElementById(target);
+    list.replaceChildren();
+    if (!active.length) {
+        list.textContent = '目前没有未截止的作业';
+        return;
+    }
+    for (const task of active.slice(0,4)) {
+        const row = document.createElement('article');
+        const title = document.createElement('strong');
+        const due = document.createElement('time');
+        const description = document.createElement('p');
+        title.textContent = task.course;
+        due.textContent = (task.due_date === today() ? '今天' : task.due_date.slice(5)) + ' 截止';
+        description.textContent = task.content;
+        row.append(title, due, description);
+        list.append(row);
+    }
+}

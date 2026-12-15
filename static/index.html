@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/static/campus.svg">
     <title>知行 · 家校协同</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
@@ -23,7 +24,7 @@
     <div id="loginSection" class="login-wrap">
         <div class="login-card fade-in">
             <div class="login-left">
-                <div class="mb-auto"><i class="bi bi-grid-1x2-fill fs-3"></i></div>
+                <div class="mb-auto"><i class="bi bi-book-half fs-3"></i></div>
                 <h1 class="fw-bold mb-2">知行家校</h1>
                 <p class="opacity-75">教师记录课堂点滴，家长查看学习进展。</p>
                 <div class="mt-auto small opacity-50">© 2026 YanSGod 河南大学教育学部</div>
@@ -59,17 +60,17 @@
         <div class="row">
             <div class="col-md-2 sidebar p-4 fade-in">
                 <div class="d-flex align-items-center mb-5 text-primary fw-bold fs-4">
-                    <i class="bi bi-grid-1x2-fill me-2"></i> 知行
+                    <i class="bi bi-book-half me-2"></i> 知行
                 </div>
                 <div class="nav flex-column nav-pills">
-                    <a class="nav-link active" onclick="showPanel('home', this)"><i class="bi bi-speedometer2 me-2"></i> 工作台</a>
-                    <a class="nav-link" onclick="showPanel('homework', this)"><i class="bi bi-pencil-square me-2"></i> 作业管理</a>
-                    <a class="nav-link" onclick="showPanel('attendance', this)"><i class="bi bi-calendar-check me-2"></i> 考勤管理</a>
-                    <a class="nav-link" onclick="showPanel('score', this)"><i class="bi bi-graph-up-arrow me-2"></i> 成绩管理</a>
+                    <button type="button" class="nav-link active" onclick="showPanel('home', this)"><i class="bi bi-speedometer2 me-2"></i> 工作台</button>
+                    <button type="button" class="nav-link" onclick="showPanel('homework', this)"><i class="bi bi-pencil-square me-2"></i> 作业管理</button>
+                    <button type="button" class="nav-link" onclick="showPanel('attendance', this)"><i class="bi bi-calendar-check me-2"></i> 考勤管理</button>
+                    <button type="button" class="nav-link" onclick="showPanel('score', this)"><i class="bi bi-graph-up-arrow me-2"></i> 成绩管理</button>
 
                     <div class="mt-5 border-top pt-3">
-                        <a class="nav-link" onclick="openChangePwdModal()"><i class="bi bi-key me-2"></i> 修改密码</a>
-                        <a class="nav-link text-danger" onclick="logout()"><i class="bi bi-box-arrow-left me-2"></i> 退出系统</a>
+                        <button type="button" class="nav-link" onclick="openChangePwdModal()"><i class="bi bi-key me-2"></i> 修改密码</button>
+                        <button type="button" class="nav-link text-danger" onclick="logout()"><i class="bi bi-box-arrow-left me-2"></i> 退出系统</button>
                     </div>
                 </div>
             </div>
@@ -78,52 +79,37 @@
                 <div class="header-blue fade-in">
                     <div>
                         <h4 id="t-welcome" class="fw-bold mb-0 text-dark">欢迎回来</h4>
-                        <small class="text-muted">教师端工作中心</small>
+                        <small class="text-muted">教师端</small>
                     </div>
                     <div class="d-flex align-items-center gap-4">
                         <div class="position-relative" onclick="showMsgModal()" style="cursor:pointer">
                             <i class="bi bi-envelope fs-5 text-secondary"></i>
                             <span id="bell-dot" class="badge-dot d-none"></span>
                         </div>
-                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width:40px;height:40px;font-weight:bold">T</div>
+                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width:40px;height:40px;font-weight:bold" id="avatar">师</div>
                     </div>
                 </div>
 
                 <div id="t-panel-home" class="fade-in">
-                    <div class="row g-4">
-                        <div class="col-md-8">
-                            <div class="info-card h-100">
-                                <h5 class="fw-bold mb-3">快捷入口</h5>
-                                <div class="row g-3">
-                                    <div class="col-md-4">
-                                        <div class="p-3 bg-light rounded-3 text-center border cursor-pointer" onclick="showPanel('homework', document.querySelectorAll('.nav-link')[1])">
-                                            <i class="bi bi-plus-circle text-primary fs-3"></i>
-                                            <div class="mt-2 fw-bold">发布作业</div>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="p-3 bg-light rounded-3 text-center border cursor-pointer" onclick="showPanel('attendance', document.querySelectorAll('.nav-link')[2])">
-                                            <i class="bi bi-check-circle text-success fs-3"></i>
-                                            <div class="mt-2 fw-bold">录入考勤</div>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="p-3 bg-light rounded-3 text-center border cursor-pointer" onclick="showPanel('score', document.querySelectorAll('.nav-link')[3])">
-                                            <i class="bi bi-bar-chart text-warning fs-3"></i>
-                                            <div class="mt-2 fw-bold">录入成绩</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="info-card h-100">
-                                <h5 class="fw-bold mb-3 text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>不及格预警 (得分 < 60%)</h5>
-                                <div id="warning-list" style="max-height: 200px; overflow-y: auto;">
-                                    <p class="text-muted small text-center mt-4">暂无预警信息</p>
-                                </div>
-                            </div>
-                        </div>
+                    <section class="campus">
+                        <p class="school-date"></p>
+                        <h1>教学工作台</h1>
+                        <button onclick="showMsgModal()"><i class="bi bi-envelope"></i> 待处理沟通 <b id="requests">0</b> <i class="bi bi-chevron-right"></i></button>
+                    </section>
+                    <div class="actions">
+                        <button onclick="openPanel('homework')"><i class="bi bi-journal-plus"></i>发布作业</button>
+                        <button onclick="openPanel('attendance')"><i class="bi bi-calendar-check"></i>记录考勤</button>
+                        <button onclick="openPanel('score')"><i class="bi bi-bar-chart-line"></i>录入成绩</button>
+                    </div>
+                    <div class="overview">
+                        <section class="info-card">
+                            <div class="section-title"><h5>近期作业</h5><button onclick="openPanel('homework')">全部作业 ↗</button></div>
+                            <div id="teacher-due"></div>
+                        </section>
+                        <section class="info-card">
+                            <div class="section-title"><h5>需要关注</h5><small>得分低于 60%</small></div>
+                            <div id="warning-list"></div>
+                        </section>
                     </div>
                 </div>
 
@@ -205,7 +191,7 @@
                                         <button class="btn btn-sm btn-outline-primary" onclick="exportData('score')"><i class="bi bi-download"></i> 导出</button>
                                     </div>
                                 </div>
-                                <div style="height:300px;overflow-y:auto"><table class="table table-sm table-hover"><thead><tr><th>日期</th><th>考试</th><th>姓名</th><th>分数/满分</th><th>操作</th></tr></thead><tbody id="scoreList"></tbody></table></div>
+                                <div style="height:245px;overflow-y:auto"><table class="table table-sm table-hover"><thead><tr><th>日期</th><th>考试</th><th>姓名</th><th>分数/满分</th><th>操作</th></tr></thead><tbody id="scoreList"></tbody></table></div>
                             </div>
                         </div>
                         <div class="col-md-5">
@@ -240,7 +226,7 @@
                         <div class="col-md-8">
                             <div class="info-card h-100">
                                 <div class="d-flex justify-content-between mb-3 align-items-center"><h5 class="m-0 text-dark fw-bold">考勤记录</h5><div class="d-flex gap-2"><select id="att_filter_course" class="form-select form-select-sm" style="width:200px" onchange="loadClassAttendance()"><option value="" disabled selected>选班级...</option></select><button class="btn btn-sm btn-outline-primary" onclick="exportData('attendance')"><i class="bi bi-download"></i> 导出</button></div></div>
-                                <div style="height:300px;overflow-y:auto"><table class="table table-sm table-hover"><thead><tr><th>日期</th><th>姓名</th><th>状态</th><th>操作</th></tr></thead><tbody id="attList"></tbody></table></div>
+                                <div style="height:245px;overflow-y:auto"><table class="table table-sm table-hover"><thead><tr><th>日期</th><th>姓名</th><th>状态</th><th>操作</th></tr></thead><tbody id="attList"></tbody></table></div>
                             </div>
                         </div>
                         <div class="col-md-4"><div class="info-card"><div style="height:350px"><canvas id="attChart"></canvas></div></div></div>
@@ -250,25 +236,26 @@
         </div>
     </div>
 
-    <div id="parent-dashboard" class="d-none container py-5">
-        <div class="d-flex justify-content-between align-items-center mb-5 fade-in">
-            <div>
-                <h4 class="fw-bold m-0">你好，<span id="p-name">家长</span></h4>
-                <small class="text-muted">当前查看：<span id="p-student-name" class="fw-bold text-primary">...</span> <span id="p-student-info"></span></small>
+    <div id="parent-dashboard" class="d-none container py-4">
+        <header class="family-head">
+            <strong><i class="bi bi-book-half"></i> 知行家校</strong>
+            <div><span id="p-name"></span>
+                <button onclick="openChangePwdModal()">修改密码</button>
+                <button onclick="logout()">退出登录</button>
             </div>
-            <div>
-                <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 me-2" onclick="openChangePwdModal()">修改密码</button>
-                <button class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="logout()">退出登录</button>
-            </div>
+        </header>
+        <section class="campus">
+            <p class="school-date"></p>
+            <h1><span id="p-student-name"></span>的学习概览</h1>
+            <span id="p-student-info"></span>
+        </section>
+        <div class="family-metrics">
+            <button onclick="showPDetail('att')"><i class="bi bi-calendar-check"></i>出勤率<b id="p-card-att">—</b></button>
+            <button onclick="showPDetail('hw')"><i class="bi bi-journal-text"></i>未截止作业<b id="p-card-hw">—</b></button>
+            <button onclick="showPDetail('score')"><i class="bi bi-graph-up"></i>最近成绩<b id="p-card-score">—</b></button>
+            <button onclick="showPDetail('comp')"><i class="bi bi-pie-chart"></i>综合评价<b id="p-card-comp">—</b></button>
         </div>
-
-        <div class="row g-4 mb-5 fade-in">
-            <div class="col-md-6"><div class="feature-card bg-1" onclick="showPDetail('att')"><div><h5 class="fw-bold opacity-75">出勤率</h5><h2 class="fw-bold mt-2" id="p-card-att">--%</h2></div><i class="bi bi-calendar-check"></i></div></div>
-            <div class="col-md-6"><div class="feature-card bg-2" onclick="showPDetail('hw')"><div><h5 class="fw-bold opacity-75">未截止作业</h5><h2 class="fw-bold mt-2" id="p-card-hw">--</h2></div><i class="bi bi-journal-bookmark"></i></div></div>
-            <div class="col-md-6"><div class="feature-card bg-3" onclick="showPDetail('score')"><div><h5 class="fw-bold opacity-75">最近成绩</h5><h2 class="fw-bold mt-2" id="p-card-score">--</h2></div><i class="bi bi-graph-up"></i></div></div>
-            <div class="col-md-6"><div class="feature-card bg-4" onclick="showPDetail('comp')"> <div><h5 class="fw-bold opacity-75">综合评价</h5><h2 class="fw-bold mt-2" id="p-card-comp">--</h2></div><i class="bi bi-pie-chart"></i></div></div>
-        </div>
-
+        <div class="overview">
         <div class="info-card fade-in">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="fw-bold mb-0 border-start border-4 border-primary ps-2">学科成绩走势</h5>
@@ -282,17 +269,22 @@
                     <select id="p_score_filter" class="form-select form-select-sm" style="width: 120px;" onchange="renderParentChart()"></select>
                 </div>
             </div>
-            <div style="height:300px"><canvas id="pScoreChart"></canvas></div>
+            <div style="height:245px"><canvas id="pScoreChart"></canvas></div>
         </div>
 
-        <div class="bg-white p-4 rounded-4 shadow-sm border mb-4 d-flex justify-content-between align-items-center fade-in">
+        <section class="info-card">
+            <div class="section-title"><h5>作业安排</h5><button onclick="showPDetail('hw')">查看全部 ↗</button></div>
+            <div id="parent-due"></div>
+        </section>
+        </div>
+        <div class="info-card d-flex justify-content-between align-items-center">
             <div class="ps-2">
                 <h5 class="fw-bold m-0 text-primary"><i class="bi bi-chat-dots-fill me-2"></i>家校沟通</h5>
-                <small class="text-muted">向班主任发送消息，或查看沟通记录</small>
+                <small class="text-muted">向班主任发起沟通请求，查看已读状态</small>
             </div>
             <div class="d-flex gap-2">
                 <button class="btn btn-outline-secondary rounded-pill px-4" onclick="showParentMsgHistory()">查看记录</button>
-                <button class="btn btn-primary rounded-pill px-4" onclick="pSendMsg()">发送消息</button>
+                <button class="btn btn-primary rounded-pill px-4" onclick="pSendMsg()">请求沟通</button>
             </div>
         </div>
     </div>

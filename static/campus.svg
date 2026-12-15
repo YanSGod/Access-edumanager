@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 210" fill="none">
+ <defs>
+  <pattern id="panes" width="24" height="29" patternUnits="userSpaceOnUse"><path fill="#47857d" d="M4 4h13v19H4z"/><path stroke="#d4e8d7" d="M4 10h13M10 4v19"/></pattern>
+  <g id="tree"><ellipse cy="-32" rx="19" ry="34" fill="#589684"/><path stroke="#1b5951" stroke-width="3" d="M0 4v-51m0 31 11-15M0-25l-10-11"/></g>
+ </defs>
+ <circle cx="355" cy="70" r="50" fill="#ffda82"/>
+ <path fill="#84c0a6" d="M0 206Q98 42 214 119T460 90v120H0"/>
+ <path fill="#458875" d="M58 210Q290 43 460 145v65"/>
+ <path stroke="#fff8e8" stroke-width="2" stroke-linecap="round" d="M100 53q9-3 14 4 6-10 15-8m-1-16q6-3 11 3 4-7 12-6m227 24h44m-25 9h38"/>
+ <path fill="#f1e9cf" d="M135 109h229v88H135z"/>
+ <path fill="url(#panes)" d="M143 114h210v61H143z"/>
+ <path fill="#204e4e" d="M123 110l18-20h220l17 20z"/>
+ <path fill="#fff5da" d="M208 90l42-31 43 31v108h-85z"/>
+ <path stroke="#174744" stroke-width="7" d="M199 98l51-39 52 39"/>
+ <path fill="#194f4a" d="M230 200v-46a20 20 0 0140 0v46"/>
+ <path stroke="#d5b890" stroke-width="3" d="M250 132v65m-40-73h80"/>
+ <circle cx="250" cy="99" r="15" fill="#fff" stroke="#347769" stroke-width="3"/>
+ <path stroke="#347769" stroke-width="2" d="M250 88v11l7 4M250 57V17"/>
+ <path fill="#f39a66" d="M251 17l36 9-36 10z"/>
+ <use href="#tree" x="137" y="192"/><use href="#tree" x="367" y="192"/>
+ <use href="#tree" transform="translate(403 199) scale(1.45)"/>
+ <use href="#tree" transform="translate(89 196) scale(1.35)"/>
+ <path fill="#165649" d="M20 210q42-62 103-22 35-34 80 9 60-7 93-2 42-28 71-10 52-25 93-7v32"/>
+ <path fill="#edca90" d="M231 195h38l32 15H196z"/>
+</svg>
