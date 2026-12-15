@@ -1,12 +1,14 @@
-![Zhixing • Home and School](docs/images/grades.png)
+![Zhixing • Home and School](docs/images/grades-en.png)
 
 # Zhixing · Home and School
 
-[中文](README.md) · [Live demo](https://yansgod.github.io/Access-edumanager/) · [Windows x64 ZIP](https://github.com/YanSGod/Access-edumanager/releases/download/v2.1.0/Zhixing-Windows-x64.zip)
+[中文](README.md) · [Live demo](https://yansgod.github.io/Access-edumanager/?lang=en) · [Windows x64 ZIP](https://github.com/YanSGod/Access-edumanager/releases/download/v2.2.0/Zhixing-Windows-x64.zip)
 
-Zhixing is a small, Chinese-language Flask application for sharing classroom records with families. Try the demo without an account. Edit a grade for 小禾 and save it to preview the family report in the same tab. Only the local app persists changes. Use the top bar to switch between the teacher (教师端) and parent (家长端) views.
+Zhixing is a bilingual gradebook for teachers and families. A teacher enters a class list of scores. Each family sees one student’s results alongside the class average, upcoming assignments and attendance.
 
-![Teacher dashboard, grade entry and family overview](docs/images/tour.gif)
+**Try it without an account.** In the [English demo](https://yansgod.github.io/Access-edumanager/?lang=en#teacher), change Xiaohe’s score, choose **Save in this tab**, then open **Parent**. The weekly report updates in the same tab. All records are fictional.
+
+![Weekly report with individual scores and class averages](docs/images/parent-en.png)
 
 | Teachers | Parents |
 | --- | --- |
@@ -16,6 +18,8 @@ Zhixing is a small, Chinese-language Flask application for sharing classroom rec
 | Acknowledge contact requests | Request contact from the homeroom teacher and check read status |
 
 ## Run locally
+
+The interface follows your browser language. Use **English** or **中文** to switch. The local database keeps its original content, including Chinese sample names, assignments and CSV headers. The web demo has English sample records.
 
 On Windows x64, extract the full release ZIP and start `Zhixing.exe`. Keep the console open while using the app. The browser opens automatically on a local port.
 
@@ -27,7 +31,7 @@ python3 -m venv .venv
 .venv/bin/python app.py
 ```
 
-Open [localhost](http://127.0.0.1:5000/). Choose 教师 for `teacher` or 家长 for `parent`. Both demo accounts use `Demo2026!`. Publish a math assignment as a teacher, then sign in as the parent to see it.
+Open [localhost](http://127.0.0.1:5000/). Choose Teacher for `teacher` or Parent for `parent`. Both demo accounts use `Demo2026!`. Publish a math assignment as a teacher, then sign in as the parent to see it.
 
 ## Docker
 

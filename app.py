@@ -67,7 +67,7 @@ def authorize():
     if not g.uid:
         abort(401, '请重新登录')
     g.user = one('SELECT name,role FROM accounts WHERE id=?', g.uid)
-    if request.endpoint in ('logout', 'change_password'):
+    if request.endpoint in ('logout', 'change_password', 'current_session'):
         return
     parent = request.path.startswith('/api/parent/')
     if g.user['role'] != ('家长' if parent else '教师'):
@@ -121,6 +121,11 @@ def login():
         abort(401, '请核对账号、密码和身份')
     session['uid'] = uid
     return dict(status='success', name=user['name'], role=user['role'], id=uid)
+
+
+@app.get('/api/session')
+def current_session():
+    return dict(status='success', name=g.user['name'], role=g.user['role'], id=g.uid)
 
 
 @app.post('/api/logout')

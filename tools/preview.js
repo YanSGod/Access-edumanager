@@ -1,3 +1,34 @@
+// Localize only the bundled fictional records, never local database values.
+const examples = {
+    "准备直尺和圆规，画出三角形的三条中线。": "Use a ruler and compass to draw the three medians of a triangle.",
+    "准备直尺和圆规，检查铅芯，明天带到课堂。": "Bring a ruler and compass tomorrow. Check the pencil lead.",
+    "完成课本第 42 页第 1、3 题": "Complete exercises 1 and 3 on page 42.",
+    "画出三角形的三条中线": "Draw all three medians of a triangle.",
+    "测量教室窗户，按比例绘制平面图": "Measure a classroom window and draw it to scale.",
+    "小组汇报：生活中的轴对称图形": "Group presentation on symmetry in everyday life",
+    "林老师": "Ms. Lin",
+    "小禾家长": "Xiaohe’s parent",
+    "七年级一班": "Grade 7 · Class 1",
+    "小禾": "Xiaohe",
+    "安安": "An’an",
+    "数学": "Math",
+    "林澄": "Cheng Lin",
+    "方桐": "Tong Fang",
+    "许知夏": "Zhixia Xu",
+    "程远": "Yuan Cheng",
+    "苏青": "Qing Su",
+    "卢扬": "Yang Lu",
+    "陈可": "Ke Chen",
+    "余晨": "Chen Yu",
+    "单元练习 1": "Unit 1",
+    "单元练习 2": "Unit 2",
+    "单元练习 3": "Unit 3"
+};
+if (english) {
+    Object.assign(sample, JSON.parse(JSON.stringify(sample), (_, v) =>
+        typeof v === 'string' && Object.hasOwn(examples,v) ? examples[v] : v));
+}
+
 // Only fictional demo scores are kept for the lifetime of this tab.
 const previewKey = 'zhixing-2.1-' + generatedOn;
 function applyMarks(changes) {
@@ -24,7 +55,7 @@ function applyMarks(changes) {
         exam:r.title, score:r.points, date:r.day, full:r.maximum
     })).sort((a,b)=>b.date.localeCompare(a.date));
     sample['teacher/dashboard_stats'].warnings = sample['course/scores']
-        .filter(r=>r.score < r.full*.6).map(r=>({student:r.name,course:'数学',exam:r.exam,score:r.score+'/'+r.full}));
+        .filter(r=>r.score < r.full*.6).map(r=>({student:r.name,course:english?'Math':'数学',exam:r.exam,score:r.score+'/'+r.full}));
 }
 let demoMarks = [];
 try { demoMarks = JSON.parse(sessionStorage.getItem(previewKey) || '[]'); } catch {}

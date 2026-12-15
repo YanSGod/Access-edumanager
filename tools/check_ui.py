@@ -21,7 +21,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as engine:
     page.set_default_timeout(5000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(f'http://127.0.0.1:{server.server_port}/')
+    page.goto(f'http://127.0.0.1:{server.server_port}/?lang=zh')
 
     def login(uid, role):
         page.locator('#userID').fill(uid)
@@ -58,6 +58,17 @@ with TemporaryDirectory() as tmp, sync_playwright() as engine:
     assert page.locator('#task-photo img').evaluate('e=>e.naturalWidth>0')
     page.set_viewport_size(dict(width=390,height=844))
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.locator('.family-head .language').click()
+    page.get_by_text('weekly report',exact=False).first.wait_for()
+    assert page.locator('#plot b').last.inner_text() == '95'
+    page.get_by_role('button', name='Sign out').click()
+    page.set_viewport_size(dict(width=1280,height=900))
+    login('teacher','教师')
+    page.get_by_role('button',name='Attendance',exact=True).click()
+    assert page.locator('#att_status').select_option(label='Absent') == ['缺勤']
+    page.locator('.sidebar .language').click()
+    page.locator('#mark-0').wait_for()
+    assert page.locator('#mark-0').input_value() == '95'
     assert not errors,errors
     browser.close()
     server.shutdown()

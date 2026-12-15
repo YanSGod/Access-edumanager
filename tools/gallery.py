@@ -1,4 +1,5 @@
 """End-to-end demo smoke test and reproducible documentation screenshots."""
+import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
 from pathlib import Path
@@ -16,7 +17,7 @@ with sync_playwright() as engine:
     page = browser.new_page(viewport=dict(width=1280,height=900),locale='zh-CN')
     errors = []
     page.on('pageerror',lambda err:errors.append(str(err)))
-    page.goto(f'http://127.0.0.1:{server.server_port}/')
+    page.goto(f'http://127.0.0.1:{server.server_port}/?lang=zh')
     page.set_default_timeout(6000)
     def capture(name, marker):
         page.get_by_text(marker,exact=False).filter(visible=True).first.wait_for()
@@ -51,6 +52,30 @@ with sync_playwright() as engine:
     capture('parent','三角形的三条中线')
     page.set_viewport_size(dict(width=390,height=844))
     capture('mobile','小禾的学习周报')
+    page.set_viewport_size(dict(width=1280,height=900))
+    page.goto(f'http://127.0.0.1:{server.server_port}/?lang=en#teacher')
+    page.get_by_label('Grade for Xiaohe').focus()
+    capture('grades-en','Next blank')
+    def check_language():
+        text = page.locator('body').inner_text().replace('中文','')
+        assert not re.search('[一-龥]', text), [s for s in text.splitlines() if re.search('[一-龥]',s)]
+    check_language()
+    for label in ['Agenda','Homework','Attendance','Assessments','Gradebook']:
+        page.get_by_role('button',name=label,exact=True).first.click()
+        page.wait_for_timeout(300)
+        check_language()
+    page.get_by_label('Grade for Xiaohe').fill('96')
+    page.locator('#publish').click()
+    page.get_by_text('Saved in this tab',exact=False).wait_for()
+    page.get_by_role('link',name='Parent').click()
+    capture('parent-en','weekly report')
+    assert page.locator('#plot b').last.inner_text() == '96'
+    check_language()
+    page.set_viewport_size(dict(width=390,height=844))
+    capture('mobile-en','weekly report')
+    page.locator('.language').click()
+    page.get_by_text('小禾的学习周报').wait_for()
+    assert page.locator('#plot b').last.inner_text() == '96'
     assert not errors,errors
     browser.close()
 server.shutdown()

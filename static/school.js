@@ -20,7 +20,7 @@ let currentScoreData = []; let parentScoreData = []; let msgModalInstance = null
 let existingExams = [];
 let currentAttDate = new Date();
 
-function forgetPwd() { alert("请联系负责维护本系统的老师。"); }
+function forgetPwd() { alert(tr("请联系负责维护本系统的老师。")); }
 
 function openChangePwdModal() {
     document.getElementById('old_pwd').value = '';
@@ -34,8 +34,8 @@ async function submitChangePwd() {
     const newP = document.getElementById('new_pwd').value;
     const cfmP = document.getElementById('confirm_pwd').value;
 
-    if(!oldP || !newP || !cfmP) return showToast("请填写完整", "error");
-    if(newP !== cfmP) return showToast("两次新密码输入不一致", "error");
+    if(!oldP || !newP || !cfmP) return showToast(tr("请填写完整"), "error");
+    if(newP !== cfmP) return showToast(tr("两次新密码输入不一致"), "error");
 
     try {
         const res = await fetch(`${API_URL}/change_password`, {
@@ -49,19 +49,19 @@ async function submitChangePwd() {
         });
         const d = await res.json();
         if(d.status === 'success') {
-            alert("密码修改成功，请重新登录");
+            alert(tr("密码修改成功，请重新登录"));
             location.reload();
         } else {
             showToast(d.message, 'error');
         }
     } catch(e) {
-        showToast("系统错误", 'error');
+        showToast(tr("系统错误"), 'error');
     }
 }
 
 function showToast(msg, type='success') {
     const t = document.getElementById('liveToast');
-    document.getElementById('toastMsg').innerText = msg;
+    document.getElementById('toastMsg').innerText = tr(msg);
     t.classList.remove('bg-primary', 'bg-danger');
     t.classList.add(type === 'error' ? 'bg-danger' : 'bg-primary');
     new bootstrap.Toast(t).show();
@@ -77,26 +77,14 @@ function initDates() {
 
 async function doLogin() {
     const uid=v('userID'); const pwd=v('password'); const role=v('role');
-    if(!uid||!pwd) return showToast("请输入账号密码", 'error');
+    if(!uid||!pwd) return showToast(tr("请输入账号密码"), 'error');
     try {
         const res=await fetch(`${API_URL}/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userID:uid,password:pwd,role:role})});
         const d=await res.json();
         if(d.status==='success'){
-            currentUser=d;
-            document.getElementById('avatar').textContent = d.name.slice(0,1);
-            document.querySelectorAll('.school-date').forEach(el => {
-                el.textContent = new Date().toLocaleDateString('zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'});
-            }); document.getElementById('loginSection').classList.add('d-none');
-            if(d.role==='教师'){
-                document.getElementById('teacher-dashboard').classList.remove('d-none');
-                document.getElementById('t-welcome').innerText=d.name;
-                initTeacherData(); loadTeacherDashboardStats(); initDates(); checkMsgs();
-            }else{
-                document.getElementById('parent-dashboard').classList.remove('d-none');
-                loadParentData(d.id);
-            }
+            enterDashboard(d);
         }else showToast(d.message, 'error');
-    } catch(e){console.error(e); showToast("数据库连接失败", 'error');}
+    } catch(e){console.error(e); showToast(tr("数据库连接失败"), 'error');}
 }
 
 async function initTeacherData() {
@@ -105,7 +93,7 @@ async function initTeacherData() {
         const courses = await res.json();
         ['hw_course_select','att_course_select','score_course_select','hw_filter_course','att_filter_course','score_filter_course'].forEach(id=>{
             const el=document.getElementById(id);
-            if(el) el.innerHTML = el.options[0].outerHTML + courses.map(c=>`<option value="${escapeHtml(c.id)}" data-class="${escapeHtml(c.class_id)}">${escapeHtml(c.name)} (${escapeHtml(c.class_id)}班)</option>`).join('');
+            if(el) el.innerHTML = el.options[0].outerHTML + courses.map(c=>`<option value="${escapeHtml(c.id)}" data-class="${escapeHtml(c.class_id)}">${escapeHtml(c.name)} (${escapeHtml(c.class_id)}${english?"":"班"})</option>`).join('');
         });
         for (const id of ['att_filter_course','score_filter_course']) {
             if (courses.length) document.getElementById(id).value = courses[0].id;
@@ -123,7 +111,7 @@ async function loadTeacherDashboardStats() {
         const dot = document.getElementById('bell-dot');
         if(d.unread_msgs > 0) { dot.classList.remove('d-none'); dot.innerText = ""; } else dot.classList.add('d-none');
         const wDiv = document.getElementById('warning-list');
-        if(d.warnings.length === 0) wDiv.innerHTML = '<p class="text-muted small text-center mt-4">暂无预警信息</p>';
+        if(d.warnings.length === 0) wDiv.innerHTML = `<p class="text-muted small text-center mt-4">${tr('暂无预警信息')}</p>`;
         else {
             wDiv.innerHTML = d.warnings.map(w => `<div class="warning-item"><div class="d-flex justify-content-between fw-bold"><span>${escapeHtml(w.student)}</span> <span class="text-danger">${w.score}</span></div><div class="small text-muted">${escapeHtml(w.course)} - ${escapeHtml(w.exam)}</div></div>`).join('');
         }
@@ -134,11 +122,11 @@ async function loadStudents(sel) {
     const cls = sel.options[sel.selectedIndex].getAttribute('data-class');
     const tgt = document.getElementById(sel.id.replace('course','student'));
     document.getElementById(tgt.id.replace('_select','')).value = '';
-    tgt.innerHTML='<option>加载中...</option>';
+    tgt.innerHTML=`<option>${tr('加载中...')}</option>`;
     const res=await fetch(`${API_URL}/class/students?classID=${cls}`);
     const d=await res.json();
     if (sel.options[sel.selectedIndex].getAttribute('data-class') !== cls) return;
-    tgt.innerHTML='<option disabled selected>请选择学生...</option>'+d.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
+    tgt.innerHTML=`<option disabled selected>${tr('请选择学生...')}</option>`+d.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
     if(sel.id === 'score_course_select') loadCourseExams(sel.value);
 }
 
@@ -158,7 +146,7 @@ document.getElementById('score_exam').addEventListener('input', function() {
 async function postHomework() {
     const cid=v('hw_course'); const content=v('hw_content');
     const sDate = v('hw_start_date'); const eDate = v('hw_due_date');
-    if(!cid||!content||!sDate||!eDate) return showToast("请填写完整", 'error');
+    if(!cid||!content||!sDate||!eDate) return showToast(tr("请填写完整"), 'error');
     if (!await doPost('/add_homework', {courseID:cid, content:content, assignDate:sDate, dueDate:eDate})) return;
     loadHomeworkList(); document.getElementById('hw_content').value='';
 }
@@ -166,7 +154,7 @@ async function postHomework() {
 async function postAttendance() { await doPost('/add_attendance', {studentID:v('att_student'), courseID:v('att_course'), status:v('att_status'), date:today()}); document.getElementById('att_filter_course').value=v('att_course'); loadClassAttendance(); }
 async function postScore() {
     const dateVal = v('score_date');
-    if (!dateVal) return showToast("请选择考试日期", 'error');
+    if (!dateVal) return showToast(tr("请选择考试日期"), 'error');
 
     let fullVal = v('score_full');
     if(!fullVal) fullVal = 100;
@@ -190,25 +178,25 @@ async function loadHomeworkList() {
     if (!cid) renderDue('teacher-due', d.map(row => ({
         course: row.课程名称, content: row.作业内容, due_date: row.截止日期
     })));
-    document.getElementById('homeworkList').innerHTML=d.map(h=>`<tr><td>${h.作业ID}</td><td>${escapeHtml(h.课程名称)}</td><td>${escapeHtml(h.作业内容)}</td><td>${h.布置日期} ~ ${h.截止日期}</td><td><button class="btn btn-sm btn-link p-0" onclick="openEdit('homework', ${h.作业ID}, this.closest('tr').cells[2].textContent, '${h.截止日期}')">修改</button><button class="btn btn-sm btn-link text-danger p-0 ms-2" onclick="doDelete('homework', ${h.作业ID})">删除</button></td></tr>`).join('');
+    document.getElementById('homeworkList').innerHTML=d.map(h=>`<tr><td>${h.作业ID}</td><td>${escapeHtml(h.课程名称)}</td><td>${escapeHtml(h.作业内容)}</td><td>${h.布置日期} ~ ${h.截止日期}</td><td><button class="btn btn-sm btn-link p-0" onclick="openEdit('homework', ${h.作业ID}, this.closest('tr').cells[2].textContent, '${h.截止日期}')">${tr('修改')}</button><button class="btn btn-sm btn-link text-danger p-0 ms-2" onclick="doDelete('homework', ${h.作业ID})">${tr('删除')}</button></td></tr>`).join('');
 }
 
 async function loadClassAttendance() {
     const cid=v('att_filter_course'); if(!cid) return;
     const res=await fetch(`${API_URL}/course/attendance?courseID=${cid}`); const d=await res.json();
-    document.getElementById('attList').innerHTML=d.map(r=>`<tr><td>${r.date}</td><td>${escapeHtml(r.name)}</td><td>${r.status}</td><td><button class="btn btn-sm btn-link p-0" onclick="openEdit('attendance', ${r.id}, '${r.status}')">改</button><button class="btn btn-sm btn-link text-danger p-0 ms-1" onclick="doDelete('attendance', ${r.id})">删</button></td></tr>`).join('');
+    document.getElementById('attList').innerHTML=d.map(r=>`<tr><td>${r.date}</td><td>${escapeHtml(r.name)}</td><td>${tr(r.status)}</td><td><button class="btn btn-sm btn-link p-0" onclick="openEdit('attendance', ${r.id}, '${r.status}')">${tr('改')}</button><button class="btn btn-sm btn-link text-danger p-0 ms-1" onclick="doDelete('attendance', ${r.id})">${tr('删')}</button></td></tr>`).join('');
     let s={'出勤':0,'缺勤':0,'迟到':0,'请假':0}; d.forEach(r=>s[r.status]=(s[r.status]||0)+1);
-    renderChart('attChart','pie',{labels:['出勤','缺勤','迟到','请假'],datasets:[{data:[s['出勤'],s['缺勤'],s['迟到'],s['请假']],backgroundColor:['#10b981','#ef4444','#f59e0b','#64748b']}]});
+    renderChart('attChart','pie',{labels:['出勤','缺勤','迟到','请假'].map(tr),datasets:[{data:[s['出勤'],s['缺勤'],s['迟到'],s['请假']],backgroundColor:['#10b981','#ef4444','#f59e0b','#64748b']}]});
 }
 
 async function loadClassScores() {
     const cid=v('score_filter_course'); if(!cid) return;
     const res=await fetch(`${API_URL}/course/scores?courseID=${cid}`); currentScoreData = await res.json();
-    document.getElementById('scoreList').innerHTML=currentScoreData.map(r=>`<tr><td>${r.date}</td><td>${escapeHtml(r.exam)}</td><td>${escapeHtml(r.name)}</td><td>${r.score}/${r.full}</td><td><button class="btn btn-sm btn-link p-0" onclick="openEdit('score', ${r.id}, '${r.score}', '${r.date}')">改</button><button class="btn btn-sm btn-link text-danger p-0 ms-1" onclick="doDelete('score', ${r.id})">删</button></td></tr>`).join('');
+    document.getElementById('scoreList').innerHTML=currentScoreData.map(r=>`<tr><td>${r.date}</td><td>${escapeHtml(r.exam)}</td><td>${escapeHtml(r.name)}</td><td>${r.score}/${r.full}</td><td><button class="btn btn-sm btn-link p-0" onclick="openEdit('score', ${r.id}, '${r.score}', '${r.date}')">${tr('改')}</button><button class="btn btn-sm btn-link text-danger p-0 ms-1" onclick="doDelete('score', ${r.id})">${tr('删')}</button></td></tr>`).join('');
     const exams = [...new Set(currentScoreData.map(i => i.date + ' · ' + i.exam))];
     const sel = document.getElementById('chart_exam_filter');
     if(exams.length > 0) { sel.innerHTML = exams.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join(''); sel.value = exams[0]; updateScoreChart(); }
-    else { sel.innerHTML = '<option disabled>无数据</option>'; renderChart('scoreDistChart','bar',{ data:{datasets:[]} }); }
+    else { sel.innerHTML = `<option disabled>${tr('无数据')}</option>`; renderChart('scoreDistChart','bar',{ data:{datasets:[]} }); }
 }
 
 function updateScoreChart() {
@@ -222,8 +210,8 @@ function updateScoreChart() {
         if(val<60) dist[0]++; else if(val<75) dist[1]++; else if(val<90) dist[2]++; else dist[3]++;
     });
     renderChart('scoreDistChart','bar',{
-        labels:['不及格','及格','良好','优秀'],
-        datasets:[{label: useScaled?'人数 (折合百分制)':'人数 (原始分)', data:dist, backgroundColor:['#ef4444','#f59e0b','#3b82f6','#10b981']}],
+        labels:[tr('不及格'),tr('及格'),tr('良好'),tr('优秀')],
+        datasets:[{label: useScaled?tr('人数 (折合百分制)'):tr('人数 (原始分)'), data:dist, backgroundColor:['#ef4444','#f59e0b','#3b82f6','#10b981']}],
         options: { scales: { y: { ticks: { stepSize: 1, precision: 0 } } } }
     });
 }
@@ -238,18 +226,18 @@ async function loadParentData(pid) {
     document.getElementById('p-name').innerText=d.parent_name;
     document.getElementById('p-student-name').innerText=d.student_info.name;
 
-    document.getElementById('p-student-info').innerText = d.student_info.class_name || `${d.student_info.class_id}班`;
+    document.getElementById('p-student-info').innerText = d.student_info.class_name || `${d.student_info.class_id}${english?"":"班"}`;
 
     document.getElementById('p-card-att').innerText=d.stats.att_rate;
-    document.getElementById('p-card-hw').innerText=d.stats.hw_count+"项";
-    document.getElementById('p-card-score').innerText=typeof d.stats.last_score === "number" ? d.stats.last_score+"分" : d.stats.last_score;
-    document.getElementById('p-card-comp').innerText=d.stats.comp_status;
+    document.getElementById('p-card-hw').innerText=d.stats.hw_count+(english?'':'项');
+    document.getElementById('p-card-score').innerText=typeof d.stats.last_score === "number" ? d.stats.last_score+(english?' pts':'分') : tr(d.stats.last_score);
+    document.getElementById('p-card-comp').innerText=tr(d.stats.comp_status);
     const courseMap = new Map();
     d.scores.forEach(s => { if (!courseMap.has(s.course_id)) courseMap.set(s.course_id, s.course_name); });
     const sel = document.getElementById('p_score_filter');
     let optionsHtml = '';
     courseMap.forEach((name, id) => { optionsHtml += `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`; });
-    sel.innerHTML = optionsHtml || '<option disabled>暂无成绩</option>';
+    sel.innerHTML = optionsHtml || `<option disabled>${tr('暂无成绩')}</option>`;
     if (courseMap.size > 0) sel.value = courseMap.keys().next().value;
     renderParentChart();
 }
@@ -258,7 +246,7 @@ function renderParentChart() {
     const filterVal = document.getElementById('p_score_filter').value;
     const useScaled = document.getElementById('p_scaled').checked;
     if(!parentScoreData.length || !filterVal) {
-        document.getElementById('progress-note').textContent = '暂时还没有成绩记录';
+        document.getElementById('progress-note').textContent = tr('暂时还没有成绩记录');
         return;
     }
 
@@ -282,7 +270,8 @@ function renderParentChart() {
 
     const last = studentData.at(-1);
     const diff = +(last - avgData.at(-1)).toFixed(1);
-    document.getElementById('progress-note').textContent = !dataToShow.length ? '暂无成绩' :
+    document.getElementById('progress-note').textContent = !dataToShow.length ? tr('暂无成绩') :
+        english ? dataToShow.at(-1).exam+' · '+last+' pts · '+(diff === 0 ? 'At class average' : Math.abs(diff)+' pts '+(diff>0?'above':'below')+' class average') :
         `${dataToShow.at(-1).exam} · ${last} 分　${diff === 0 ? '与班级平均分持平' : (diff > 0 ? '高于' : '低于') + '班级平均分 ' + Math.abs(diff) + ' 分'}`;
     renderBars(dataToShow, studentData, avgData);
 }
@@ -307,19 +296,19 @@ function renderAttInModal() {
     const tbody = document.getElementById('att-week-list');
 
     if(weekData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">本周暂无考勤数据</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">${tr('本周暂无考勤数据')}</td></tr>`;
     } else {
         tbody.innerHTML = weekData.map(r => {
             let clr = '';
             if (r.status === '出勤') clr = 'table-success text-success fw-bold';
             else if (r.status === '迟到') clr = 'table-warning text-warning fw-bold';
             else if (r.status === '缺勤') clr = 'table-danger text-danger fw-bold';
-            return `<tr class="${clr}"><td>${r.date}</td><td>${escapeHtml(r.course)}</td><td>${r.status}</td></tr>`;
+            return `<tr class="${clr}"><td>${r.date}</td><td>${escapeHtml(r.course)}</td><td>${tr(r.status)}</td></tr>`;
         }).join('');
     }
 }
 function renderScoreRows(data) {
-    if(data.length === 0) return '<tr><td colspan="4" class="text-center text-muted">暂无数据</td></tr>';
+    if(data.length === 0) return `<tr><td colspan="4" class="text-center text-muted">${tr('暂无数据')}</td></tr>`;
     return data.map(r=>{
         let fail = (r.score < r.full * 0.6) ? 'text-danger fw-bold' : 'text-primary fw-bold';
         return `<tr><td>${r.date}</td><td>${escapeHtml(r.exam)}</td><td>${escapeHtml(r.course_name)}</td><td class="${fail}">${r.score}/${r.full}</td></tr>`;
@@ -333,19 +322,19 @@ function filterScoreList(courseName) {
 
 function showPDetail(t) {
     if (!msgModalInstance) msgModalInstance = new bootstrap.Modal(document.getElementById('commonModal'));
-    document.getElementById('m-title').innerText = "详情";
+    document.getElementById('m-title').innerText = tr("详情");
     let h='', d=pDataCache;
 
     if(t==='att') {
         currentAttDate = new Date();
         h = `
         <div class="d-flex justify-content-between align-items-center mb-3 bg-light p-2 rounded">
-            <button class="btn btn-sm btn-outline-secondary" onclick="changeAttWeek(-1)"><i class="bi bi-chevron-left"></i> 上周</button>
-            <span class="fw-bold" id="att-week-range">加载中...</span>
-            <button class="btn btn-sm btn-outline-secondary" onclick="changeAttWeek(1)">下周 <i class="bi bi-chevron-right"></i></button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="changeAttWeek(-1)"><i class="bi bi-chevron-left"></i> ${tr('上周')}</button>
+            <span class="fw-bold" id="att-week-range">${tr('加载中...')}</span>
+            <button class="btn btn-sm btn-outline-secondary" onclick="changeAttWeek(1)">${tr('下周')} <i class="bi bi-chevron-right"></i></button>
         </div>
         <table class="table align-middle">
-            <thead><tr><th>日期</th><th>课程</th><th>状态</th></tr></thead>
+            <thead><tr><th>${tr('日期')}</th><th>${tr('课程')}</th><th>${tr('状态')}</th></tr></thead>
             <tbody id="att-week-list"></tbody>
         </table>`;
         document.getElementById('m-body').innerHTML=h;
@@ -356,30 +345,30 @@ function showPDetail(t) {
         const options = courses.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
         h = `
         <div class="mb-3 d-flex align-items-center">
-            <label class="me-2 fw-bold small text-muted">筛选学科:</label>
+            <label class="me-2 fw-bold small text-muted">${tr('筛选学科:')}</label>
             <select class="form-select form-select-sm" style="width:150px" onchange="filterScoreList(this.value)">
-                <option value="all">全部学科</option>
+                <option value="all">${tr('全部学科')}</option>
                 ${options}
             </select>
         </div>
         <div style="max-height:400px; overflow-y:auto">
             <table class="table table-hover">
-                <thead><tr><th>日期</th><th>考试</th><th>课程</th><th>分数/满分</th></tr></thead>
+                <thead><tr><th>${tr('日期')}</th><th>${tr('考试')}</th><th>${tr('课程')}</th><th>${tr('分数/满分')}</th></tr></thead>
                 <tbody id="p-score-tbody">${renderScoreRows(d.scores)}</tbody>
             </table>
         </div>`;
         document.getElementById('m-body').innerHTML=h;
     }
     else if(t==='hw') {
-        h = '<div class="list-group gap-2">'; if(d.homework.length === 0) h += '<div class="text-center text-muted p-4">暂无作业</div>';
+        h = `<div class="list-group gap-2">`; if(d.homework.length === 0) h += `<div class="text-center text-muted p-4">${tr('暂无作业')}</div>`;
         d.homework.forEach(r => {
             const exp = r.is_expired ? 'expired' : '';
-            h += `<div class="list-group-item hw-list-item ${exp} p-3 border-0 shadow-sm"><div class="d-flex justify-content-between align-items-center"><div><div class="fw-bold mb-1">${escapeHtml(r.course)}</div><div class="small">${escapeHtml(r.content)}</div></div><div class="text-end" style="min-width: 160px;"><span class="date-info small text-muted"><i class="bi bi-clock me-1"></i>${r.assign_date} ~ ${r.due_date}</span>${r.is_expired ? '<span class="expired-badge badge bg-secondary fw-normal">已截止</span>' : ''}</div></div></div>`;
+            h += `<div class="list-group-item hw-list-item ${exp} p-3 border-0 shadow-sm"><div class="d-flex justify-content-between align-items-center"><div><div class="fw-bold mb-1">${escapeHtml(r.course)}</div><div class="small">${escapeHtml(r.content)}</div></div><div class="text-end" style="min-width: 160px;"><span class="date-info small text-muted"><i class="bi bi-clock me-1"></i>${r.assign_date} ~ ${r.due_date}</span>${r.is_expired ? `<span class="expired-badge badge bg-secondary fw-normal">${tr('已截止')}</span>` : ''}</div></div></div>`;
         }); h += '</div>';
         document.getElementById('m-body').innerHTML=h;
     }
     else if(t==='comp') {
-        h=`<div class="text-center p-5"><h1 class="display-1 text-primary fw-bold">${d.stats.comp_val}</h1><p>综合评分</p><span class="badge bg-success fs-5">${d.stats.comp_status}</span></div>`;
+        h=`<div class="text-center p-5"><h1 class="display-1 text-primary fw-bold">${d.stats.comp_val}</h1><p>${tr('综合评分')}</p><span class="badge bg-success fs-5">${tr(d.stats.comp_status)}</span></div>`;
         document.getElementById('m-body').innerHTML=h;
     }
 
@@ -389,32 +378,32 @@ function showPDetail(t) {
 
 async function showParentMsgHistory() {
     if (!msgModalInstance) msgModalInstance = new bootstrap.Modal(document.getElementById('commonModal'));
-    document.getElementById('m-title').innerText = "沟通记录历史";
+    document.getElementById('m-title').innerText = tr("沟通记录历史");
     try {
         const res = await fetch(`${API_URL}/parent/messages?parentID=${currentUser.id}`);
         const list = await res.json();
         let h = '<div class="list-group list-group-flush">';
-        if(!list || list.length === 0) h += '<div class="p-4 text-center text-muted">暂无记录</div>';
+        if(!list || list.length === 0) h += `<div class="p-4 text-center text-muted">${tr('暂无记录')}</div>`;
         else {
             list.forEach(m => {
-                const badge = m.is_read ? '<span class="badge bg-success">老师已读</span>' : '<span class="badge bg-secondary">待阅读</span>';
-                h += `<div class="list-group-item d-flex justify-content-between align-items-center py-3"><div><small class="text-muted d-block">${m.date}</small> <span class="fw-bold">已发起沟通请求</span></div>${badge}</div>`;
+                const badge = m.is_read ? `<span class="badge bg-success">${tr('老师已读')}</span>` : `<span class="badge bg-secondary">${tr('待阅读')}</span>`;
+                h += `<div class="list-group-item d-flex justify-content-between align-items-center py-3"><div><small class="text-muted d-block">${m.date}</small> <span class="fw-bold">${tr('已发起沟通请求')}</span></div>${badge}</div>`;
             });
         }
         h += '</div>'; document.getElementById('m-body').innerHTML = h;
     } catch (e) {
-        document.getElementById('m-body').innerHTML = '<div class="text-center text-danger p-4">加载失败，请重试</div>';
+        document.getElementById('m-body').innerHTML = `<div class="text-center text-danger p-4">${tr('加载失败，请重试')}</div>`;
     }
     msgModalInstance.show();
 }
 
 async function doPost(u,d){const r=await fetch(API_URL+u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}); const j=await r.json(); showToast(j.message, j.status==='error'?'error':'success'); return r.ok;}
-async function doDelete(type, id) { if(!confirm("确定删除？")) return; await doPost('/delete_item', {type:type, id:id}); if(type==='homework') loadHomeworkList(); if(type==='attendance') loadClassAttendance(); if(type==='score') {loadClassScores(); loadTeacherDashboardStats();} }
+async function doDelete(type, id) { if(!confirm(tr("确定删除？"))) return; await doPost('/delete_item', {type:type, id:id}); if(type==='homework') loadHomeworkList(); if(type==='attendance') loadClassAttendance(); if(type==='score') {loadClassScores(); loadTeacherDashboardStats();} }
 function openEdit(type, id, val1, val2) {
     const m = new bootstrap.Modal(document.getElementById('editModal'));
     document.getElementById('edit_id').value = id; document.getElementById('edit_type').value = type;
     const input1 = document.getElementById('edit_val_1'); const wrap2 = document.getElementById('edit_field_2_wrap');
-    input1.value = val1;
+    input1.value = type === 'attendance' ? tr(val1) : val1;
     if (type === 'homework' || type === 'score') { wrap2.classList.remove('d-none'); document.getElementById('edit_val_2').value = val2; }
     else wrap2.classList.add('d-none');
     m.show();
@@ -424,7 +413,7 @@ async function submitEdit() {
     const v1 = document.getElementById('edit_val_1').value; const v2 = document.getElementById('edit_val_2').value;
     if(type === 'homework') { payload.content=v1; payload.dueDate=v2; }
     else if (type === 'score') { payload.score=v1; payload.date=v2; }
-    else payload.status=v1;
+    else payload.status=['出勤','缺勤','迟到','请假'].find(x=>tr(x).toLowerCase()===v1.trim().toLowerCase()) || v1;
     if (!await doPost('/update_item', payload)) return; bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
     if(type==='homework') loadHomeworkList(); if(type==='attendance') loadClassAttendance(); if(type==='score') {loadClassScores(); loadTeacherDashboardStats();}
 }
@@ -446,22 +435,22 @@ async function checkMsgs(){
 
 async function showMsgModal() {
     if (!msgModalInstance) msgModalInstance = new bootstrap.Modal(document.getElementById('commonModal'));
-    document.getElementById('m-title').innerText = "新沟通请求";
-    document.getElementById('m-body').innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">正在刷新消息...</p></div>';
+    document.getElementById('m-title').innerText = tr("新沟通请求");
+    document.getElementById('m-body').innerHTML = `<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><p class="mt-2 text-muted">${tr('正在刷新消息...')}</p></div>`;
     msgModalInstance.show();
     await checkMsgs();
     const list = currentUser.msgs || [];
     if (list.length === 0) {
-        document.getElementById('m-body').innerHTML = '<div class="text-center py-4 text-muted"><p class="mb-0">暂无新消息</p></div>';
+        document.getElementById('m-body').innerHTML = `<div class="text-center py-4 text-muted"><p class="mb-0">${tr('暂无新消息')}</p></div>`;
     } else {
         document.getElementById('m-body').innerHTML = list.map(i => `
             <div class="alert alert-light border shadow-sm d-flex justify-content-between align-items-center mb-2 fade-in">
                 <div>
-                    <div class="fw-bold text-primary">${escapeHtml(i.text)}</div>
+                    <div class="fw-bold text-primary">${escapeHtml(tr(i.text))}</div>
                     <small class="text-muted">${i.date}</small>
                 </div>
                 <button class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="readMsg(${i.id})">
-                    标记已读
+                    ${tr('标记已读')}
                 </button>
             </div>`).join('');
     }
@@ -540,7 +529,7 @@ function renderDue(target, tasks) {
     const select = document.getElementById('agenda-course');
     const previous = select.value;
     const names = [...new Set(agenda.map(task => task.course))];
-    select.replaceChildren(new Option('全部课程',''), ...names.map(name => new Option(name,name)));
+    select.replaceChildren(new Option(tr('全部课程'),''), ...names.map(name => new Option(name,name)));
     if (names.includes(previous)) select.value = previous;
     drawAgenda();
 }
@@ -560,8 +549,8 @@ function drawAgenda() {
         const button = document.createElement('button');
         button.classList.toggle('today', date === today());
         button.setAttribute('aria-pressed', date === selectedDay);
-        button.setAttribute('aria-label', date + ' 截止 ' + count + ' 项');
-        const label = date === today() ? '今天' : '周' + '日一二三四五六'[new Date(date+'T12:00').getDay()];
+        button.setAttribute('aria-label', english ? date+' · Due: '+count : date + ' 截止 ' + count + ' 项');
+        const label = date === today() ? tr('今天') : new Date(date+'T12:00').toLocaleDateString(locale,{weekday:'short'});
         button.innerHTML = `<span>${label}</span><b>${Number(date.slice(8))}</b><small>${count || ''}</small>`;
         button.onclick = () => pickDate(date);
         week.append(button);
@@ -573,15 +562,15 @@ function drawAgenda() {
 function displayTasks(id, items) {
     const list = document.getElementById(id);
     list.replaceChildren();
-    if (!items.length) list.textContent = '当前范围内没有待截止的作业';
+    if (!items.length) list.textContent = tr('当前范围内没有待截止的作业');
     let last = '';
     for (const task of items) {
         const date = task.due_date;
         if (date !== last) {
             const header = document.createElement('h3');
-            const relative = date === today() ? '今天' : date === dayKey(1) ? '明天' :
-                '周' + '日一二三四五六'[new Date(date+'T12:00').getDay()];
-            header.textContent = relative + '　' + new Date(date+'T12:00').toLocaleDateString('zh-CN',
+            const relative = date === today() ? tr('今天') : date === dayKey(1) ? tr('明天') :
+                new Date(date+'T12:00').toLocaleDateString(locale,{weekday:'short'});
+            header.textContent = relative + '　' + new Date(date+'T12:00').toLocaleDateString(locale,
                 {month:'long',day:'numeric',year:date.slice(0,4) !== today().slice(0,4) ? 'numeric' : undefined});
             if (date === today()) header.className = 'today';
             list.append(header);
@@ -592,3 +581,29 @@ function displayTasks(id, items) {
         list.append(taskRow);
     }
 }
+
+function enterDashboard(d) {
+    currentUser=d;
+    document.getElementById('avatar').textContent = d.name.slice(0,1);
+    document.querySelectorAll('.school-date').forEach(el => {
+        el.textContent = new Date().toLocaleDateString(locale, {year:'numeric', month:'long', day:'numeric', weekday:'long'});
+    }); document.getElementById('loginSection').classList.add('d-none');
+    if(d.role==='教师'){
+        document.getElementById('teacher-dashboard').classList.remove('d-none');
+        document.getElementById('t-welcome').innerText=d.name;
+        initTeacherData(); loadTeacherDashboardStats(); initDates(); checkMsgs();
+    }else{
+        document.getElementById('parent-dashboard').classList.remove('d-none');
+        loadParentData(d.id);
+    }
+}
+
+async function resumeDashboard() {
+    try {
+        if (!sessionStorage.getItem('resumeDashboard')) return;
+        sessionStorage.removeItem('resumeDashboard');
+        const response = await fetch('/api/session');
+        if (response.ok) enterDashboard(await response.json());
+    } catch { showToast('请重新登录','error'); }
+}
+if (!demoMode) resumeDashboard();

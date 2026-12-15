@@ -1,14 +1,14 @@
-[![知行家校 · 点击进入在线演示](docs/images/grades.png)](https://yansgod.github.io/Access-edumanager/)
+[![知行家校 · 点击进入在线演示](docs/images/grades.png)](https://yansgod.github.io/Access-edumanager/?lang=zh)
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-315ba6)](requirements.txt) [![Flask](https://img.shields.io/badge/Flask-3.1-243b68)](app.py) [![SQLite](https://img.shields.io/badge/SQLite-本地存储-436db3)](schema.sql) [![MIT](https://img.shields.io/badge/License-MIT-315ba6)](LICENSE)
 
-**[在线体验](https://yansgod.github.io/Access-edumanager/)** · **[下载 Windows 便携版](https://github.com/YanSGod/Access-edumanager/releases/download/v2.1.0/Zhixing-Windows-x64.zip)** · [版本说明](https://github.com/YanSGod/Access-edumanager/releases) · [English](README.en.md)
+**[在线体验](https://yansgod.github.io/Access-edumanager/?lang=zh)** · **[下载 Windows 便携版](https://github.com/YanSGod/Access-edumanager/releases/download/v2.2.0/Zhixing-Windows-x64.zip)** · [版本说明](https://github.com/YanSGod/Access-edumanager/releases) · [English](README.en.md) · [英文演示](https://yansgod.github.io/Access-edumanager/?lang=en)
 
 # 知行家校
 
 知行家校是一款供教师和家长使用的 Web 应用。教师在班级里发布作业、记录考勤和成绩，家长登录后就能看到孩子的作业截止日期、每周出勤记录和各科成绩走势。
 
-**试一试**　打开[在线成绩簿](https://yansgod.github.io/Access-edumanager/)，把小禾的分数从 92 改为 97，点击「保存到本次演示」，再切到「家长端」看周报的变化。演示只在当前标签页临时保存虚构成绩，其他写入操作请使用本地版。
+**试一试**　打开[在线成绩簿](https://yansgod.github.io/Access-edumanager/?lang=zh)，把小禾的分数从 92 改为 97，点击「保存到本次演示」，再切到「家长端」看周报的变化。演示只在当前标签页临时保存虚构成绩，其他写入操作请使用本地版。
 
 教师可按 Enter 连续录入，用 Shift + Enter 回到上一位，或从电子表格粘贴一列分数。粘贴时会跳过空白格，零分会保留。点「下一处漏填」检查遗漏，确认后一次保存整列修改。家长端会显示已保存的成绩。
 

@@ -56,7 +56,7 @@ html = html.replace('/static/','./').replace('<body>',"""<body class="demo">
 <a href="#teacher">教师端</a><a href="#parent">家长端</a>
 <a href="https://github.com/YanSGod/Access-edumanager" target="_blank" rel="noopener">GitHub ↗</a></div>""")
 (out/'index.html').write_text(html,encoding='utf8')
-for file in ['school.css','campus.svg','workspace.css','geometry.jpg','book.css']:
+for file in ['i18n.js','school.css','campus.svg','workspace.css','geometry.jpg','book.css']:
     shutil.copy(root/'static'/file,out)
 shutil.copytree(root/'static/vendor',out/'vendor',dirs_exist_ok=True)
 (out/'.nojekyll').touch()
