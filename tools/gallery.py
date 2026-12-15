@@ -24,15 +24,33 @@ with sync_playwright() as engine:
         page.wait_for_timeout(1300)  # Finish Chart.js tween before exporting.
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=images/(name+'.png'))
-    page.get_by_text('进入教师工作台').click()
-    capture('teacher','整理本周错题')
-    page.get_by_text('成绩管理',exact=False).click()
-    capture('grades','单元练习 3')
-    page.get_by_text('切换身份').click()
-    page.get_by_text('查看家长工作台').click()
-    capture('parent','整理本周错题')
+    page.get_by_label('林澄的成绩').focus()
+    capture('grades','下一处漏填')
+    page.get_by_role('button',name='日程').click()
+    capture('teacher','测量教室窗户')
+    page.locator('#week button').first.click()
+    assert page.locator('#teacher-due article').count() == 2
+    page.locator('#week button').nth(3).click()
+    assert page.locator('#teacher-due article').count() == 0
+    page.get_by_label('后七天').click()
+    assert page.locator('#teacher-due article').count() == 1
+    page.get_by_text('全部日期').click()
+    assert page.locator('#teacher-due article').count() == 6
+    page.get_by_role('button',name='成绩簿').click()
+    page.get_by_label('小禾的成绩').fill('97')
+    page.locator('#publish').click()
+    page.get_by_text('已在本标签页保存',exact=False).wait_for()
+    page.get_by_role('link',name='家长端').click()
+    page.get_by_text('小禾的学习周报').wait_for()
+    assert page.locator('#plot b').last.inner_text() == '97'
+    page.get_by_role('link',name='教师端').click()
+    page.get_by_label('小禾的成绩').fill('92')
+    page.locator('#publish').click()
+    page.get_by_text('已在本标签页保存',exact=False).wait_for()
+    page.get_by_role('link',name='家长端').click()
+    capture('parent','三角形的三条中线')
     page.set_viewport_size(dict(width=390,height=844))
-    capture('mobile','小禾的学习概览')
+    capture('mobile','小禾的学习周报')
     assert not errors,errors
     browser.close()
 server.shutdown()

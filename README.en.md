@@ -1,10 +1,10 @@
-![Zhixing • Home and School](docs/images/cover.svg)
+![Zhixing • Home and School](docs/images/grades.png)
 
 # Zhixing · Home and School
 
-[中文](README.md) · [Live demo](https://yansgod.github.io/Access-edumanager/) · [Windows x64 ZIP](https://github.com/YanSGod/Access-edumanager/releases/download/v2.0.0/Zhixing-Windows-x64.zip)
+[中文](README.md) · [Live demo](https://yansgod.github.io/Access-edumanager/) · [Windows x64 ZIP](https://github.com/YanSGod/Access-edumanager/releases/download/v2.1.0/Zhixing-Windows-x64.zip)
 
-Zhixing is a small, Chinese-language Flask application for sharing classroom records with families. Try the read-only demo without an account. Choose the first button to explore the teacher dashboard or the second for the parent view.
+Zhixing is a small, Chinese-language Flask application for sharing classroom records with families. Try the demo without an account. Edit a grade for 小禾 and save it to preview the family report in the same tab. Only the local app persists changes. Use the top bar to switch between the teacher (教师端) and parent (家长端) views.
 
 ![Teacher dashboard, grade entry and family overview](docs/images/tour.gif)
 
@@ -39,3 +39,5 @@ docker run --rm -p 127.0.0.1:5000:8080 -v zhixing-data:/school/instance zhixing
 The first run creates a SQLite database with fictional students. Changes persist in `instance/school.sqlite`. No Access installation is required. See the [schema](schema.sql) and [optional Access import guide in Chinese](docs/database.md).
 
 **Use fictional records only.** The credentials are public. Keep this teaching demo on localhost. The app ships with local browser assets. See [MIT](LICENSE) and the [third-party notices](static/vendor).
+
+The classroom photo by [MART PRODUCTION](https://www.pexels.com/photo/close-up-of-a-compass-on-a-paper-with-graphs-8472938/) is covered separately by the [Pexels license](https://www.pexels.com/license/).

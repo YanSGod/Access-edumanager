@@ -144,7 +144,7 @@ def change_password():
 
 @app.get('/api/teacher/courses')
 def courses():
-    return rows('SELECT id,name,class_id FROM teaching WHERE teacher=?', g.uid)
+    return rows('SELECT t.id,t.name,t.class_id,c.name class_name FROM teaching t JOIN classes c ON c.id=t.class_id WHERE t.teacher=?', g.uid)
 
 
 @app.get('/api/class/students')
@@ -158,6 +158,44 @@ def students():
 def exams():
     return rows('SELECT title name,maximum AS full,day FROM exams WHERE course=? ORDER BY day DESC',
                 field('courseID'))
+
+
+@app.get('/api/gradebook')
+def gradebook():
+    cid = field('courseID')
+    roster = rows("""SELECT s.id,s.name,s.number FROM students s JOIN courses c USING(class_id)
+                     WHERE c.id=? AND c.teacher=? ORDER BY s.number""", cid, g.uid)
+    records = rows("""SELECT e.id exam_id,e.title,e.day,e.maximum,s.student,s.points
+                      FROM exams e JOIN scores s ON e.id=s.exam
+                      WHERE e.course=? ORDER BY e.day,e.id""", cid)
+    return dict(roster=roster, records=records)
+
+
+@app.post('/api/gradebook')
+def save_gradebook():
+    # authorize() holds a write transaction until commit or teardown.
+    cid = field('courseID')
+    eid = field('examID')
+    assessment = one('SELECT maximum FROM exams WHERE id=? AND course=?', eid, cid)
+    changes = g.data.get('changes')
+    if not isinstance(changes, list) or not changes:
+        abort(400, '没有要保存的分数')
+    seen = set()
+    for change in changes:
+        if not isinstance(change, dict) or 'before' not in change:
+            abort(400)
+        sid, points = change.get('student'), change.get('points')
+        if type(sid) is not str or sid in seen or not enrolled(g.db, sid, cid):
+            abort(400, '请核对学生和课程')
+        if type(points) not in (float, int) or not 0 <= points <= assessment['maximum']:
+            abort(400, '分数超出范围，本次未保存')
+        seen.add(sid)
+        current = query('SELECT points FROM scores WHERE exam=? AND student=?', eid, sid).fetchone()
+        if (current[0] if current else None) != change['before']:
+            abort(409, '成绩已发生变化，请重新加载后核对。本次未保存')
+        query("""INSERT INTO scores(exam,student,points) VALUES(?,?,?)
+                 ON CONFLICT(exam,student) DO UPDATE SET points=excluded.points""", eid, sid, points)
+    return success(f'已保存 {len(seen)} 条成绩')
 
 
 @app.get('/api/teacher/dashboard_stats')

@@ -111,3 +111,29 @@ class SchoolTests(unittest.TestCase):
         result = self.client.get('/api/course/exams?courseID=1')
         self.assertEqual(result.status_code, 200)
         self.assertEqual([r['full'] for r in result.json], [100]*3)
+
+    def test_gradebook_roundtrip(self):
+        self.login()
+        data = self.client.get('/api/gradebook?courseID=1').json
+        self.assertEqual(len(data['roster']), 10)
+        eid = data['records'][-1]['exam_id']
+        result = self.client.post('/api/gradebook', json=dict(courseID='1', examID=eid, changes=[
+            dict(student='1', points=97, before=92), dict(student='3', points=0, before=None)]))
+        self.assertEqual(result.status_code, 200)
+        self.login('parent')
+        self.assertEqual(self.client.get('/api/parent/dashboard').json['scores'][0]['score'], 97)
+        self.assertEqual(self.client.get('/api/gradebook?courseID=1').status_code, 403)
+        self.assertEqual(self.client.post('/api/gradebook', json={}).status_code, 403)
+
+    def test_gradebook_rollback(self):
+        self.login()
+        def latest():
+            return self.client.get('/api/gradebook?courseID=1').json['records']
+        before = latest()
+        for student, points, previous, status in [('3', 101, None, 400), ('2', 91, 99, 409),
+                                                   ('1000', 73, None, 400), ('1', 72, 97, 400)]:
+            result = self.client.post('/api/gradebook', json=dict(courseID='1',
+                examID=before[-1]['exam_id'], changes=[dict(student='1',points=97,before=92),
+                dict(student=student,points=points,before=previous)]))
+            self.assertEqual(result.status_code,status)
+            self.assertEqual(latest(),before)

@@ -47,14 +47,23 @@ def demo(db):
         INSERT INTO subjects VALUES(1,'数学');
         INSERT INTO courses VALUES('1',1,'1','teacher');
     """)
+    other_students = ['林澄', '方桐', '许知夏', '程远', '苏青', '卢扬', '陈可', '余晨']
+    db.executemany("INSERT INTO students VALUES(?,?,?,'1')",
+                   [(str(i), f'A{i:02d}', name) for i, name in enumerate(other_students,3)])
     today = date.today()
     for i, points in enumerate([76, 85, 92]):
         day = (today - timedelta(days=15-i*7)).isoformat()
         eid = exam(db, '1', f'单元练习 {i+1}', day, 100)
         db.executemany('INSERT INTO scores(exam,student,points) VALUES(?,?,?)',
                        [(eid, '1', points), (eid, '2', 77-i*10)])
+        if i < 2:
+            db.executemany('INSERT INTO scores(exam,student,points) VALUES(?,?,?)',
+                           [(eid,str(j),70+(j*7+i*5)%30) for j in range(3,11)])
+        else:
+            db.executemany('INSERT INTO scores(exam,student,points) VALUES(?,?,?)',
+                           [(eid,str(j),score) for j,score in zip([4,5,6,8,9,10],[75,84,96,62,63,67])])
         db.execute("INSERT INTO attendance VALUES(NULL,'1','1',?,'出勤')", (day,))
-    db.execute("INSERT INTO homework VALUES(NULL,'1','整理本周错题，写出解题思路。',?,?)",
+    db.execute("INSERT INTO homework VALUES(NULL,'1','准备直尺和圆规，画出三角形的三条中线。',?,?)",
                (today.isoformat(), (today + timedelta(days=2)).isoformat()))
 
 

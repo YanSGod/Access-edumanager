@@ -9,6 +9,7 @@ function localDay(date) {
 }
 
 async function logout() {
+    if (!book.canLeave()) return;
     await fetch('/api/logout', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
     location.reload();
 }
@@ -88,7 +89,7 @@ async function doLogin() {
             }); document.getElementById('loginSection').classList.add('d-none');
             if(d.role==='教师'){
                 document.getElementById('teacher-dashboard').classList.remove('d-none');
-                document.getElementById('t-welcome').innerText=`你好, ${d.name}`;
+                document.getElementById('t-welcome').innerText=d.name;
                 initTeacherData(); loadTeacherDashboardStats(); initDates(); checkMsgs();
             }else{
                 document.getElementById('parent-dashboard').classList.remove('d-none');
@@ -109,6 +110,7 @@ async function initTeacherData() {
         for (const id of ['att_filter_course','score_filter_course']) {
             if (courses.length) document.getElementById(id).value = courses[0].id;
         }
+        book.init(courses);
         loadHomeworkList();
     }catch(e){console.error(e);}
 }
@@ -230,7 +232,7 @@ async function loadParentData(pid) {
     const res=await fetch(`${API_URL}/parent/dashboard?parentID=${pid}`);
     const d=await res.json();
     if(d.status!=='success') return showToast(d.message, 'error');
-    renderDue('parent-due', d.homework);
+    renderReport(d.homework);
     pDataCache=d; parentScoreData = d.scores;
 
     document.getElementById('p-name').innerText=d.parent_name;
@@ -255,7 +257,10 @@ async function loadParentData(pid) {
 function renderParentChart() {
     const filterVal = document.getElementById('p_score_filter').value;
     const useScaled = document.getElementById('p_scaled').checked;
-    if(!parentScoreData.length || !filterVal) return;
+    if(!parentScoreData.length || !filterVal) {
+        document.getElementById('progress-note').textContent = '暂时还没有成绩记录';
+        return;
+    }
 
     // 这样 Chart.js 的 fill 渲染就不会因为倒序而出错（消除白线）
     let dataToShow = [...parentScoreData].filter(s => s.course_id == filterVal).reverse();
@@ -275,31 +280,11 @@ function renderParentChart() {
         return parseFloat(val.toFixed(1));
     });
 
-    renderChart('pScoreChart', 'line', {
-        labels: labels,
-        datasets: [
-            {
-                label: useScaled?'我的成绩(折合)':'我的成绩(原始)',
-                data: studentData,
-                borderColor: '#345fb5',
-                backgroundColor: 'rgba(52, 95, 181, 0.1)',
-                fill: 'origin',
-                tension: 0.3
-            },
-            {
-                label: useScaled?'班级平均(折合)':'班级平均(原始)',
-                data: avgData,
-                borderColor: '#9ca3af',
-                backgroundColor: 'transparent',
-                borderDash: [5, 5],
-                tension: 0.3,
-                fill: false
-            }
-        ],
-        options: {
-            scales: { y: { ticks: { maxTicksLimit: 6, precision: 1 } } }
-        }
-    });
+    const last = studentData.at(-1);
+    const diff = +(last - avgData.at(-1)).toFixed(1);
+    document.getElementById('progress-note').textContent = !dataToShow.length ? '暂无成绩' :
+        `${dataToShow.at(-1).exam} · ${last} 分　${diff === 0 ? '与班级平均分持平' : (diff > 0 ? '高于' : '低于') + '班级平均分 ' + Math.abs(diff) + ' 分'}`;
+    renderBars(dataToShow, studentData, avgData);
 }
 
 function getMonday(d) {
@@ -495,10 +480,13 @@ function renderChart(id, t, d) {
     if (charts[id]) charts[id].destroy();
     const opts = d.options || {};
     opts.maintainAspectRatio = false;
-    opts.plugins = { legend: { position: 'bottom' } };
+    opts.plugins = { legend: { position: 'bottom', labels: {boxWidth:18,boxHeight:2,padding:18} } };
     charts[id] = new Chart(document.getElementById(id), { type: t, data: d, options: opts });
 }
 function showPanel(id,btn){
+    if (!book.canLeave()) return;
+    if (id === 'book') book.load();
+    document.getElementById('view-title').textContent = btn.textContent.trim();
     if (id === 'home') {
         document.getElementById('hw_filter_course').value = '';
         loadHomeworkList();
@@ -514,28 +502,93 @@ function showPanel(id,btn){
 }
 
 function openPanel(name) {
-    const panels = ['home','homework','attendance','score'];
+    const panels = ['book','home','homework','attendance','score'];
     showPanel(name, document.querySelectorAll('.sidebar .nav-link')[panels.indexOf(name)]);
 }
 
+
+let agenda = [];
+let selectedDay = '';
+let weekOffset = 0;
+
+function dayKey(offset) {
+    const d = new Date();
+    d.setDate(d.getDate()+offset);
+    return localDay(d);
+}
+
+function pickDate(key) {
+    if (!key) weekOffset = 0;
+    selectedDay = selectedDay === key ? '' : key;
+    drawAgenda();
+}
+
+function moveWeek(direction) {
+    weekOffset = direction ? Math.max(0, weekOffset + direction * 7) : 0;
+    selectedDay = '';
+    drawAgenda();
+}
+
 function renderDue(target, tasks) {
-    const active = tasks.filter(row => row.due_date >= today())
+    const current = tasks.filter(task => task.due_date >= today())
         .sort((a,b) => a.due_date.localeCompare(b.due_date));
-    const list = document.getElementById(target);
-    list.replaceChildren();
-    if (!active.length) {
-        list.textContent = '目前没有未截止的作业';
+    if (target === 'parent-due') {
+        displayTasks(target, current.slice(0,3));
         return;
     }
-    for (const task of active.slice(0,4)) {
-        const row = document.createElement('article');
-        const title = document.createElement('strong');
-        const due = document.createElement('time');
-        const description = document.createElement('p');
-        title.textContent = task.course;
-        due.textContent = (task.due_date === today() ? '今天' : task.due_date.slice(5)) + ' 截止';
-        description.textContent = task.content;
-        row.append(title, due, description);
-        list.append(row);
+    agenda = current;
+    const select = document.getElementById('agenda-course');
+    const previous = select.value;
+    const names = [...new Set(agenda.map(task => task.course))];
+    select.replaceChildren(new Option('全部课程',''), ...names.map(name => new Option(name,name)));
+    if (names.includes(previous)) select.value = previous;
+    drawAgenda();
+}
+
+function drawAgenda() {
+    const course = v('agenda-course');
+    const items = agenda.filter(item => !course || item.course === course);
+    const week = document.getElementById('week');
+    document.getElementById('all-dates').setAttribute('aria-pressed', !selectedDay && !weekOffset);
+    document.getElementById('prev-week').disabled = !weekOffset;
+    document.getElementById('week-range').textContent = dayKey(weekOffset).slice(5).replace('-','/') + ' – ' +
+        dayKey(weekOffset+6).slice(5).replace('-','/');
+    week.replaceChildren();
+    for (let i = 0; i < 7; i++) {
+        const date = dayKey(weekOffset+i);
+        const count = items.filter(task => task.due_date === date).length;
+        const button = document.createElement('button');
+        button.classList.toggle('today', date === today());
+        button.setAttribute('aria-pressed', date === selectedDay);
+        button.setAttribute('aria-label', date + ' 截止 ' + count + ' 项');
+        const label = date === today() ? '今天' : '周' + '日一二三四五六'[new Date(date+'T12:00').getDay()];
+        button.innerHTML = `<span>${label}</span><b>${Number(date.slice(8))}</b><small>${count || ''}</small>`;
+        button.onclick = () => pickDate(date);
+        week.append(button);
+    }
+    displayTasks('teacher-due', items.filter(task => selectedDay ? task.due_date === selectedDay :
+        !weekOffset || (task.due_date >= dayKey(weekOffset) && task.due_date <= dayKey(weekOffset+6))));
+}
+
+function displayTasks(id, items) {
+    const list = document.getElementById(id);
+    list.replaceChildren();
+    if (!items.length) list.textContent = '当前范围内没有待截止的作业';
+    let last = '';
+    for (const task of items) {
+        const date = task.due_date;
+        if (date !== last) {
+            const header = document.createElement('h3');
+            const relative = date === today() ? '今天' : date === dayKey(1) ? '明天' :
+                '周' + '日一二三四五六'[new Date(date+'T12:00').getDay()];
+            header.textContent = relative + '　' + new Date(date+'T12:00').toLocaleDateString('zh-CN',
+                {month:'long',day:'numeric',year:date.slice(0,4) !== today().slice(0,4) ? 'numeric' : undefined});
+            if (date === today()) header.className = 'today';
+            list.append(header);
+            last = date;
+        }
+        const taskRow = document.createElement('article');
+        taskRow.innerHTML = `<i class="bi bi-file-earmark-text"></i><span>${escapeHtml(task.content)}</span><small>${escapeHtml(task.course)}</small>`;
+        list.append(taskRow);
     }
 }
