@@ -1,44 +1,86 @@
-# 🏫 家校协同学生监督管理系统 (Home-School Collaboration System)
+# 知行家校 · Access-edumanager
 
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue)](https://www.python.org/)
-[![Flask](https://img.shields.io/badge/Flask-2.x-green)](https://flask.palletsprojects.com/)
-[![Database](https://img.shields.io/badge/Database-MS%20Access-orange)]()
-[![Bootstrap](https://img.shields.io/badge/Frontend-Bootstrap%205-purple)]()
+这是一个从 Access 数据库课程作业演进而来的家校协同系统。教师可以发布作业、记录考勤和成绩，家长可以查看孩子的学习进展，向班主任发起沟通请求。两个入口共用一份数据。
 
-## 📖 项目介绍 | Introduction
+新版使用 Python 3.10+、Flask 和 SQLite。原版 [Sample.accdb](Sample.accdb) 保留在仓库中，便于对照学习。默认演示使用独立生成的虚构数据。
 
-这是一个基于 **Python Flask** 框架开发的轻量级家校协同管理系统。项目后端采用 Microsoft Access (`.accdb`) 作为数据库，前端使用 **Bootstrap 5** 和 **Chart.js** 实现响应式布局与数据可视化。
+## 本地体验
 
-系统旨在解决教师与家长之间的信息同步问题，提供直观的成绩分析、考勤追踪和作业管理功能。
+在项目根目录执行以下命令。Windows 也可以双击 `one-click launch.bat`。
 
-## ✨ 核心功能 | Features
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python app.py
+```
 
-### 👨‍🏫 教师端 (Teacher Portal)
-* **工作台仪表盘**：查看待办事项、不及格预警（<60%）、最新消息通知。
-* **成绩管理**：按班级录入成绩，支持自动匹配历史考试满分，支持手动修改与删除。
-* **考勤管理**：快速录入学生出勤状态（出勤/缺勤/迟到），支持历史记录查询与图表统计。
-* **作业发布**：发布课程作业，设置截止日期。
-* **数据导出**：支持将成绩、考勤、作业数据导出为 CSV 报表。
+macOS 和 Linux 请将后两行的解释器改为 `.venv/bin/python`。打开 [本地工作台](http://127.0.0.1:5000/)，选择身份后登录。首次启动创建 `instance/school.sqlite`，之后保留修改。
 
-### 👨‍👩‍👧 家长端 (Parent Portal)
-* **多维数据看板**：首页直观展示出勤率、作业完成情况、最新成绩及综合评价。
-* **成绩可视化**：通过折线图查看学科成绩走势（支持原始分/折合分切换）。
-* **考勤周视图**：按周查看学生出勤详情，支持红/黄/绿三色状态区分。
-* **家校沟通**：向班主任发送沟通请求，查看历史反馈。
-* **账户管理**：支持修改登录密码。
+| 身份 | 演示账号 | 演示密码 | 可以试试 |
+| --- | --- | --- | --- |
+| 教师 | teacher | Demo2026! | 打开成绩管理，查看数学单元练习的分布，发布一项作业 |
+| 家长 | parent | Demo2026! | 查看小禾的作业和成绩走势，向班主任发起沟通请求 |
 
-## 🛠️ 技术栈 | Tech Stack
+退出家长账号，重新以教师身份登录即可查看沟通请求。教师标记已读后，家长可在历史记录中查看状态。沟通模块只记录请求和已读状态。
 
-* **后端**：Python, Flask, pyodbc
-* **数据库**：Microsoft Access (`.accdb`)
-* **前端**：HTML5, CSS3, JavaScript, Bootstrap 5, Chart.js
-* **环境要求**：Windows 系统（需安装 Access ODBC 驱动）
+## 为什么拆表
 
-## 🚀 快速开始 | Quick Start
+旧成绩表给每名学生都保存了一遍考试名称、日期和满分。如果一次考试有两种满分，班级平均分就失去了可比性。新版把考试单独建表，成绩只关联考试、学生和得分。**同课程、同名、不同日期**的考试独立统计。
 
-### 1. 环境准备
-确保已安装 Python 3.x 和 Access Database Engine (ODBC Driver)。
+```mermaid
+erDiagram
+    accounts ||--o{ guardians : monitors
+    students ||--o{ guardians : linked
+    classes ||--o{ students : includes
+    accounts ||--o{ classes : leads
+    accounts ||--o{ courses : teaches
+    subjects ||--o{ courses : offered
+    classes ||--o{ courses : takes
+    courses ||--o{ exams : holds
+    exams ||--o{ scores : has
+    students ||--o{ scores : earns
+    courses ||--o{ homework : assigns
+    courses ||--o{ attendance : tracks
+    students ||--o{ attendance : attends
+    guardians ||--o{ messages : requests
+    accounts ||--o{ messages : receives
+```
 
-### 2. 安装依赖
-```bash
-pip install flask flask-cors pyodbc
+- 账号统一保存姓名和密码哈希。监护关系单独维护，允许多位家长关联同一名学生。家长页面默认展示按 ID 排序的第一名关联学生。
+- 学科和授课安排分开。同一学科可以由不同教师在不同班级开课。
+- 每人每场考试限一条成绩，每人每课程每天限一条考勤。请假不计入出勤率分母，迟到计作到课。
+- 综合分取各场折百分后的平均成绩的 70% 和出勤率的 30%。缺少其中一项时显示暂无评价。未截止作业数按截止日期统计，系统没有采集提交情况。
+
+表结构、索引、视图和约束见 [schema.sql](schema.sql)。
+
+## 从 Access 导入
+
+在 Windows 上安装与 Python 位数一致的 Microsoft Access ODBC 驱动，关闭正在编辑的数据库。建议使用副本。以下命令生成独立数据库，不覆盖已有文件。
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements-access.txt
+.\.venv\Scripts\python database.py --access Sample.accdb --output instance/imported.sqlite
+$env:SCHOOL_DB = "instance/imported.sqlite"
+.\.venv\Scripts\python app.py
+```
+
+导入后使用原库账号登录。关闭服务并执行 `Remove-Item Env:SCHOOL_DB` 后重新启动即可切回默认库。
+
+仓库样例的 6 条成绩归入 5 场考试。8 条考勤中 7 条进入正式表，另 1 条的学生和课程属于不同班级。导入器将该行保存在待核对表中，不计入报表。可用 SQLite 客户端查询。
+
+```sql
+SELECT source, source_id, reason, original_json FROM migration_review;
+```
+
+若同一场考试满分不一致、出现重复成绩或外键错误，导入会停止并清理未完成的新库。请在源库副本中核对后重新导入。旧库与新库之间没有双向同步。
+
+## 验证与使用范围
+
+```powershell
+.\.venv\Scripts\python -m unittest -v
+node --check static/school.js
+```
+
+测试使用临时数据库。Node.js 只用于检查脚本语法。页面通过 CDN 加载 Bootstrap、图标和 Chart.js，完整显示需要联网。
+
+本项目适合本机教学演示。服务仅监听回环地址，重启后会话失效。演示账号公开，原 Access 文件仍包含原有账号字段。请勿使用真实学生资料、上传个人数据库或直接对公网开放。

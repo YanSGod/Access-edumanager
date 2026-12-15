@@ -1,470 +1,320 @@
-import pyodbc
-import datetime
 import csv
 import io
+import math
 import os
-from flask import Flask, jsonify, request, Response
-from flask_cors import CORS
+import secrets
+import sqlite3
+from datetime import date, datetime
+from pathlib import Path
+
+from flask import Flask, Response, abort, g, request, session
+from werkzeug.exceptions import HTTPException
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from database import DB, connect, enrolled, exam, initialize
 
 app = Flask(__name__)
-CORS(app)
+app.config.update(SECRET_KEY=secrets.token_hex(32), SESSION_COOKIE_SAMESITE='Strict',
+                  DATABASE=Path(os.getenv('SCHOOL_DB', DB)), MAX_CONTENT_LENGTH=65536)
 
-# ================= 数据库配置 (相对路径) =================
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = r'C:\Users\YanSGod\YanSGod\.git\Sample.accdb' 
-# print(f"正在连接数据库: {DB_PATH}") 
 
-CONN_STR = (r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};' f'DBQ={DB_PATH};')
+def query(sql, *args):
+    return g.db.execute(sql, args)
 
-def get_db_connection():
-    try:
-        return pyodbc.connect(CONN_STR)
-    except Exception as e:
-        print(f"数据库连接失败: {e}")
-        return None
 
-# ================= 🛠️ 工具函数 =================
-def safe_date_str(val, fmt='%Y-%m-%d'):
-    if not val: return ""
-    try:
-        if isinstance(val, (datetime.datetime, datetime.date)):
-            return val.strftime(fmt)
-        s = str(val)
-        return s[:10] if fmt == '%Y-%m-%d' else s[:16]
-    except: return ""
+def rows(sql, *args):
+    return [dict(r) for r in query(sql, *args)]
 
-# ================= 1. 基础接口 =================
 
-@app.route('/api/login', methods=['POST'])
+def one(sql, *args):
+    row = query(sql, *args).fetchone()
+    if row is None:
+        abort(404, '没有找到可操作的记录')
+    return dict(row)
+
+
+def field(key):
+    value = g.data.get(key)
+    if type(value) not in (int, float, str) or not str(value).strip():
+        abort(400, '请填写完整')
+    return str(value).strip()
+
+
+def day(key):
+    return date.fromisoformat(field(key)).isoformat()
+
+
+def number(key):
+    n = float(field(key))
+    if not math.isfinite(n) or n < 0:
+        abort(400, '分数应为非负数')
+    return n
+
+
+@app.before_request
+def authorize():
+    if not request.path.startswith('/api/'):
+        return
+    g.data = request.get_json() if request.method == 'POST' else request.args
+    if not isinstance(g.data, dict):
+        abort(400)
+    g.db = connect(app.config['DATABASE'])
+    if request.method == 'POST':
+        g.db.execute('BEGIN IMMEDIATE')
+    if request.endpoint == 'login':
+        return
+    g.uid = session.get('uid')
+    if not g.uid:
+        abort(401, '请重新登录')
+    g.user = one('SELECT name,role FROM accounts WHERE id=?', g.uid)
+    if request.endpoint in ('logout', 'change_password'):
+        return
+    parent = request.path.startswith('/api/parent/')
+    if g.user['role'] != ('家长' if parent else '教师'):
+        abort(403, '当前身份无权访问')
+    if parent:
+        g.child = one('''SELECT s.*,c.head,c.name class_name FROM guardians p
+                         JOIN students s ON s.id=p.student JOIN classes c ON c.id=s.class_id
+                         WHERE p.parent=? AND (? IS NULL OR s.id=?) ORDER BY s.id LIMIT 1''',
+                      g.uid, g.data.get('child'), g.data.get('child'))
+    elif 'courseID' in g.data and g.data['courseID'] != '':
+        one('SELECT id FROM courses WHERE teacher=? AND id=?', g.uid, field('courseID'))
+
+
+@app.teardown_request
+def close_db(error):
+    if 'db' in g:
+        g.db.close()
+
+
+@app.errorhandler(HTTPException)
+def http_error(error):
+    return dict(status='error', message=error.description), error.code
+
+
+@app.errorhandler(ValueError)
+def invalid(error):
+    return dict(status='error', message='请检查日期、分数和同场考试满分'), 400
+
+
+@app.errorhandler(sqlite3.IntegrityError)
+def conflict(error):
+    return dict(status='error', message='记录重复或数据无效，请检查满分、日期和考勤状态'), 409
+
+
+def success(message='已保存'):
+    g.db.commit()
+    return dict(status='success', message=message)
+
+
+@app.get('/')
+def home():
+    return app.send_static_file('index.html')
+
+
+@app.post('/api/login')
 def login():
-    d = request.json
-    conn = get_db_connection()
-    if not conn: return jsonify({"status":"error", "message":"数据库连接失败"}), 500
-    cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 密码, 角色, 姓名 FROM [T-Account] WHERE 用户ID = ?", (d['userID'],))
-        row = cursor.fetchone()
-        if row and str(row[0]) == str(d['password']) and row[1] == d['role']:
-            return jsonify({"status":"success", "name":row[2], "role":row[1], "id":d['userID']})
-        return jsonify({"status":"error", "message":"账号或密码错误"}), 401
-    except Exception as e:
-        return jsonify({"status":"error", "message":str(e)}), 500
-    finally: conn.close()
+    session.clear()
+    uid = field('userID')
+    user = query('SELECT * FROM accounts WHERE id=? AND role=?', uid, field('role')).fetchone()
+    if not user or not check_password_hash(user['password_hash'], field('password')):
+        abort(401, '请核对账号、密码和身份')
+    session['uid'] = uid
+    return dict(status='success', name=user['name'], role=user['role'], id=uid)
 
-@app.route('/api/change_password', methods=['POST'])
+
+@app.post('/api/logout')
+def logout():
+    session.clear()
+    return success('已退出')
+
+
+@app.post('/api/change_password')
 def change_password():
-    d = request.json
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 密码 FROM [T-Account] WHERE 用户ID=?", (d['userID'],))
-        row = cursor.fetchone()
-        if not row: return jsonify({"status":"error", "message":"用户不存在"})
-        if str(row[0]) != str(d['oldPwd']): return jsonify({"status":"error", "message":"旧密码错误"})
-        
-        cursor.execute("UPDATE [T-Account] SET 密码=? WHERE 用户ID=?", (d['newPwd'], d['userID']))
-        conn.commit()
-        return jsonify({"status":"success", "message":"密码修改成功，请重新登录"})
-    except Exception as e: return jsonify({"status":"error", "message":str(e)})
-    finally: conn.close()
+    old = one('SELECT password_hash FROM accounts WHERE id=?', g.uid)
+    if not check_password_hash(old['password_hash'], field('oldPwd')):
+        abort(400, '原密码不正确')
+    pwd = field('newPwd')
+    if len(pwd) < 8:
+        abort(400, '新密码至少需要 8 位')
+    query('UPDATE accounts SET password_hash=? WHERE id=?', generate_password_hash(pwd), g.uid)
+    session.clear()
+    return success('密码已修改，请重新登录')
 
-@app.route('/api/teacher/courses', methods=['GET'])
-def get_teacher_courses():
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 课程ID, 课程名称, 班级ID FROM [T-Course] WHERE 教师ID = ?", (request.args.get('teacherID'),))
-        return jsonify([{"id":r[0], "name":r[1], "class_id":r[2]} for r in cursor.fetchall()])
-    except: return jsonify([])
-    finally: conn.close()
 
-@app.route('/api/class/students', methods=['GET'])
-def get_class_students():
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 学生ID, 姓名 FROM [T-Student] WHERE 班级ID = ?", (request.args.get('classID'),))
-        return jsonify([{"id":r[0], "name":r[1]} for r in cursor.fetchall()])
-    except: return jsonify([])
-    finally: conn.close()
+@app.get('/api/teacher/courses')
+def courses():
+    return rows('SELECT id,name,class_id FROM teaching WHERE teacher=?', g.uid)
 
-@app.route('/api/course/exams', methods=['GET'])
-def get_course_exams():
-    course_id = request.args.get('courseID')
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT DISTINCT 考试名称, 满分 FROM [T-Score] WHERE 课程ID=?", (course_id,))
-        exams = [{"name": r[0], "full": r[1] if r[1] else 100} for r in cursor.fetchall()]
-        return jsonify(exams)
-    except: return jsonify([])
-    finally: conn.close()
 
-@app.route('/api/teacher/dashboard_stats', methods=['GET'])
-def get_teacher_stats():
-    tid = request.args.get('teacherID')
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT COUNT(*) FROM [T-Communication] WHERE 教师ID=? AND 状态=1", (tid,))
-        unread_count = cursor.fetchone()[0]
-        
-        cursor.execute("""
-            SELECT TOP 20 s.考试名称, s.学生ID, s.分数, c.课程名称, s.满分, s.考试日期
-            FROM [T-Score] s, [T-Course] c 
-            WHERE s.课程ID = c.课程ID AND c.教师ID = ? 
-            ORDER BY s.考试日期 DESC
-        """, (tid,))
-        
-        warning_list = []
-        rows = cursor.fetchall()
-        for r in rows:
-            exam, sid, score, course_name, full, date = r
-            full_score = full if (full and full > 0) else 100
-            if score < full_score * 0.6:
-                s_name = "未知学生"
-                try:
-                    cursor.execute("SELECT 姓名 FROM [T-Student] WHERE 学生ID=?", (str(sid),))
-                    s_res = cursor.fetchone()
-                    if s_res: s_name = s_res[0]
-                except: pass
+@app.get('/api/class/students')
+def students():
+    return rows('''SELECT id,name FROM students WHERE class_id=? AND class_id IN
+                   (SELECT class_id FROM courses WHERE teacher=?) ORDER BY number''',
+                field('classID'), g.uid)
 
-                if len(warning_list) < 10: 
-                    warning_list.append({
-                        "exam": exam, "student": s_name, 
-                        "score": f"{score}/{full_score}", "course": course_name
-                    })
-        return jsonify({"status": "success", "unread_msgs": unread_count, "warnings": warning_list})
-    except Exception as e: 
-        return jsonify({"status": "error", "message": str(e), "warnings": []})
-    finally: conn.close()
 
-# ================= 2. 数据查询接口 =================
+@app.get('/api/course/exams')
+def exams():
+    return rows('SELECT title name,maximum full,day FROM exams WHERE course=? ORDER BY day DESC',
+                field('courseID'))
 
-@app.route('/api/homework', methods=['GET'])
-def get_homework():
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        sql = "SELECT h.作业ID, c.课程名称, h.作业内容, h.布置日期, h.截止日期 FROM [T-Homework] h, [T-Course] c WHERE h.课程ID=c.课程ID AND c.教师ID=?"
-        params = [request.args.get('teacherID')]
-        if request.args.get('courseID'): sql += " AND h.课程ID=?"; params.append(request.args.get('courseID'))
-        cursor.execute(sql + " ORDER BY h.布置日期 DESC", tuple(params))
-        res = []
-        for row in cursor.fetchall():
-            res.append({
-                "作业ID": row[0], "课程名称": row[1], "作业内容": row[2],
-                "布置日期": safe_date_str(row[3]),
-                "截止日期": safe_date_str(row[4])
-            })
-        return jsonify(res)
-    except: return jsonify([])
-    finally: conn.close()
 
-@app.route('/api/course/attendance', methods=['GET'])
-def get_course_attendance():
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 出勤ID, 学生ID, 日期, 状态 FROM [T-Attendance] WHERE 课程ID=? ORDER BY 日期 DESC", (request.args.get('courseID'),))
-        rows = cursor.fetchall()
-        res = []
-        for r in rows:
-            att_id, sid, date_val, status = r
-            s_name = "未知"
-            try:
-                cursor.execute("SELECT 姓名 FROM [T-Student] WHERE 学生ID=?", (str(sid),))
-                s_row = cursor.fetchone()
-                if s_row: s_name = s_row[0]
-            except: pass
-            res.append({"date":safe_date_str(date_val), "name":s_name, "status":status, "id":att_id})
-        return jsonify(res)
-    except: return jsonify([])
-    finally: conn.close()
+@app.get('/api/teacher/dashboard_stats')
+def dashboard():
+    warnings = rows('''SELECT exam,s.name student,c.name course,score||'/'||full score
+                       FROM results r JOIN teaching c ON c.id=r.course
+                       JOIN students s ON s.id=r.student WHERE teacher=? AND score<0.6*full
+                       ORDER BY date DESC LIMIT 20''', g.uid)
+    count = one('SELECT count(*) n FROM messages WHERE teacher=? AND unread=1', g.uid)
+    return dict(status='success', unread_msgs=count['n'], warnings=warnings)
 
-@app.route('/api/course/scores', methods=['GET'])
-def get_course_scores():
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 成绩ID, 学生ID, 考试名称, 分数, 考试日期, 满分 FROM [T-Score] WHERE 课程ID=? ORDER BY 考试日期 DESC", (request.args.get('courseID'),))
-        rows = cursor.fetchall()
-        res = []
-        for r in rows:
-            sc_id, sid, exam, score, date_val, full = r
-            s_name = "未知"
-            try:
-                cursor.execute("SELECT 姓名 FROM [T-Student] WHERE 学生ID=?", (str(sid),))
-                s_row = cursor.fetchone()
-                if s_row: s_name = s_row[0]
-            except: pass
 
-            res.append({
-                "exam":exam, "name":s_name, "score":score, "id":sc_id, 
-                "date": safe_date_str(date_val), 
-                "full": full if full else 100
-            })
-        return jsonify(res)
-    finally: conn.close()
+@app.get('/api/homework')
+def homework():
+    cid = request.args.get('courseID') or None
+    return rows('''SELECT h.id 作业ID,c.name 课程名称,h.content 作业内容,h.assigned 布置日期,h.due 截止日期
+                   FROM homework h JOIN teaching c ON c.id=h.course
+                   WHERE c.teacher=? AND (? IS NULL OR c.id=?) ORDER BY assigned DESC,h.id DESC''',
+                g.uid, cid, cid)
 
-# ================= 3. 操作接口 =================
 
-@app.route('/api/add_homework', methods=['POST'])
-def add_homework():
-    d = request.json; conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("INSERT INTO [T-Homework] (课程ID, 作业内容, 布置日期, 截止日期) VALUES (?, ?, ?, ?)", (d['courseID'], d['content'], d['assignDate'], d['dueDate']))
-        conn.commit(); return jsonify({"status":"success", "message":"作业发布成功"})
-    except Exception as e: return jsonify({"status":"error", "message":str(e)})
-    finally: conn.close()
+@app.get('/api/course/attendance')
+def attendance():
+    return rows('''SELECT a.id,s.name,a.day date,status FROM attendance a
+                   JOIN students s ON s.id=a.student WHERE course=? ORDER BY day DESC,a.id DESC''',
+                field('courseID'))
 
-@app.route('/api/add_score', methods=['POST'])
-def add_score():
-    d = request.json; conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        try: 
-            cursor.execute("INSERT INTO [T-Score] (学生ID, 课程ID, 分数, 考试名称, 考试日期, 满分) VALUES (?, ?, ?, ?, ?, ?)", 
-                           (d['studentID'], d['courseID'], d['score'], d['examName'], d['examDate'], d['fullScore']))
-        except:
-            cursor.execute("SELECT MAX(成绩ID) FROM [T-Score]")
-            row = cursor.fetchone(); new_id = int(row[0]) + 1 if (row and row[0]) else 901
-            cursor.execute("INSERT INTO [T-Score] (成绩ID, 学生ID, 课程ID, 分数, 考试名称, 考试日期, 满分) VALUES (?, ?, ?, ?, ?, ?, ?)", 
-                           (new_id, d['studentID'], d['courseID'], d['score'], d['examName'], d['examDate'], d['fullScore']))
-        conn.commit(); return jsonify({"status":"success", "message":"成绩录入成功"})
-    except Exception as e: return jsonify({"status":"error", "message":str(e)})
-    finally: conn.close()
 
-@app.route('/api/delete_item', methods=['POST'])
-def delete_item():
-    d = request.json; conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        if d['type'] == 'homework': cursor.execute("DELETE FROM [T-Homework] WHERE 作业ID=?", (d['id'],))
-        elif d['type'] == 'attendance': cursor.execute("DELETE FROM [T-Attendance] WHERE 出勤ID=?", (d['id'],))
-        elif d['type'] == 'score': cursor.execute("DELETE FROM [T-Score] WHERE 成绩ID=?", (d['id'],))
-        conn.commit(); return jsonify({"status":"success", "message":"删除成功"})
-    except Exception as e: return jsonify({"status":"error", "message":str(e)})
-    finally: conn.close()
+@app.get('/api/course/scores')
+def scores():
+    return rows('''SELECT r.id,s.name,exam,score,date,full FROM results r
+                   JOIN students s ON s.id=r.student WHERE course=? ORDER BY date DESC,r.id DESC''',
+                field('courseID'))
 
-@app.route('/api/update_item', methods=['POST'])
-def update_item():
-    d = request.json; conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        if d['type'] == 'homework': cursor.execute("UPDATE [T-Homework] SET 作业内容=?, 截止日期=? WHERE 作业ID=?", (d['content'], d['dueDate'], d['id']))
-        elif d['type'] == 'score': cursor.execute("UPDATE [T-Score] SET 分数=?, 考试日期=? WHERE 成绩ID=?", (d['score'], d['date'], d['id']))
-        elif d['type'] == 'attendance': cursor.execute("UPDATE [T-Attendance] SET 状态=? WHERE 出勤ID=?", (d['status'], d['id']))
-        conn.commit(); return jsonify({"status":"success", "message":"修改成功"})
-    except Exception as e: return jsonify({"status":"error", "message":str(e)})
-    finally: conn.close()
 
-@app.route('/api/add_attendance', methods=['POST'])
-def add_attendance():
-    d = request.json; conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        try:
-            cursor.execute("INSERT INTO [T-Attendance] (学生ID, 课程ID, 日期, 状态) VALUES (?, ?, ?, ?)", (d['studentID'], d['courseID'], d['date'], d['status']))
-        except Exception:
-            cursor.execute("SELECT MAX(出勤ID) FROM [T-Attendance]")
-            row = cursor.fetchone()
-            new_id = int(row[0]) + 1 if (row and row[0]) else 1
-            cursor.execute("INSERT INTO [T-Attendance] (出勤ID, 学生ID, 课程ID, 日期, 状态) VALUES (?, ?, ?, ?, ?)", (new_id, d['studentID'], d['courseID'], d['date'], d['status']))
-        conn.commit()
-        return jsonify({"status":"success", "message":"考勤录入成功"})
-    except Exception as e:
-        print(f"Add Attendance Error: {e}")
-        return jsonify({"status":"error", "message":f"录入失败: {str(e)}"})
-    finally: conn.close()
+@app.post('/api/add_homework')
+def publish():
+    query('INSERT INTO homework VALUES(NULL,?,?,?,?)',
+          field('courseID'), field('content'), day('assignDate'), day('dueDate'))
+    return success('作业已发布')
 
-# ================= 4. 家长端 & 消息系统 (含新算法) =================
 
-@app.route('/api/parent/dashboard', methods=['GET'])
-def get_parent_dashboard():
-    pid = request.args.get('parentID'); conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        # 1. 基础信息
-        cursor.execute("SELECT 学生ID FROM [T-Parent] WHERE 家长ID=?", (pid,)); sid = cursor.fetchone()[0]
-        cursor.execute("SELECT 姓名 FROM [T-Account] WHERE 用户ID=?", (pid,)); pname = cursor.fetchone()[0]
-        
-        cursor.execute("SELECT 姓名, 学生ID, 班级ID FROM [T-Student] WHERE 学生ID=?", (str(sid),))
-        s_row = cursor.fetchone()
-        student_name = s_row[0]; class_id = s_row[2]
-        
-        class_full_name = "未知班级"
-        try:
-            cursor.execute("SELECT 班级名称 FROM [T-Class] WHERE 班级ID=?", (class_id,))
-            c_row = cursor.fetchone()
-            if c_row: class_full_name = str(c_row[0])
-        except: pass
+@app.post('/api/add_score')
+@app.post('/api/add_attendance')
+def record():
+    sid, cid = field('studentID'), field('courseID')
+    if not enrolled(g.db, sid, cid):
+        abort(400, '请选择本班学生')
+    if request.path.endswith('add_score'):
+        eid = exam(g.db, cid, field('examName'), day('examDate'), number('fullScore'))
+        query('INSERT INTO scores VALUES(NULL,?,?,?)', eid, sid, number('score'))
+    else:
+        query('INSERT INTO attendance VALUES(NULL,?,?,?,?)', sid, cid, day('date'), field('status'))
+    return success()
 
-        # 2. 作业 (不参与计算)
-        cursor.execute("SELECT h.作业内容, c.课程名称, h.布置日期, h.截止日期 FROM [T-Homework] h, [T-Course] c WHERE h.课程ID=c.课程ID AND c.班级ID=? ORDER BY h.截止日期 DESC", (class_id,))
-        hw_all, active_hw_count, today = [], 0, datetime.date.today()
-        for r in cursor.fetchall():
-            due_val = r[3]; is_expired = False
-            try:
-                if isinstance(due_val, datetime.datetime): is_expired = due_val.date() < today
-                elif isinstance(due_val, datetime.date): is_expired = due_val < today
-                elif isinstance(due_val, str): is_expired = datetime.datetime.strptime(due_val[:10], '%Y-%m-%d').date() < today
-            except: pass
-            if not is_expired: active_hw_count += 1 
-            hw_all.append({"content": r[0], "course": r[1], "assign_date": safe_date_str(r[2]), "due_date": safe_date_str(r[3]), "is_expired": is_expired})
-        
-        # 3. 成绩查询 + 🟢 算法准备：计算平均百分制成绩
-        cursor.execute("SELECT s.考试名称, c.课程名称, s.分数, s.考试日期, c.课程ID, s.满分 FROM [T-Score] s LEFT JOIN [T-Course] c ON s.课程ID=c.课程ID WHERE s.学生ID=? ORDER BY s.考试日期 DESC", (sid,))
-        rows = cursor.fetchall()
-        all_scores = []
-        
-        total_score_percent = 0  # 累加百分制成绩 (得分/满分 * 100)
-        valid_exams_count = 0    # 有效考试次数
 
-        for r in rows:
-            exam_name = r[0]; course_id = r[4]; student_score = r[2]
-            full_score = r[5] if r[5] else 100
-            
-            # 计算单科折合分供综合评价使用
-            if full_score > 0:
-                score_ratio = (student_score / full_score) * 100
-                total_score_percent += score_ratio
-                valid_exams_count += 1
+@app.post('/api/delete_item')
+@app.post('/api/update_item')
+def edit():
+    kind, rid = field('type'), field('id')
+    table = {'score': 'scores', 'attendance': 'attendance', 'homework': 'homework'}.get(kind)
+    if not table:
+        abort(400)
+    view = 'results' if kind == 'score' else table
+    item = one(f'''SELECT r.* FROM {view} r JOIN courses c ON c.id=r.course
+                   WHERE r.id=? AND c.teacher=?''', rid, g.uid)
+    if request.path.endswith('delete_item'):
+        query(f'DELETE FROM {table} WHERE id=?', rid)
+    elif kind == 'score':
+        eid = exam(g.db, item['course'], item['exam'], day('date'), item['full'])
+        query('UPDATE scores SET points=?,exam=? WHERE id=?', number('score'), eid, rid)
+    elif kind == 'homework':
+        query('UPDATE homework SET content=?,due=? WHERE id=?', field('content'), day('dueDate'), rid)
+    else:
+        query('UPDATE attendance SET status=? WHERE id=?', field('status'), rid)
+    if kind == 'score':
+        query('DELETE FROM exams WHERE id NOT IN (SELECT exam FROM scores)')
+    return success()
 
-            # 班级平均分查询
-            avg_score = 0
-            try:
-                cursor.execute("SELECT AVG(分数) FROM [T-Score] WHERE 课程ID=? AND 考试名称=?", (course_id, exam_name))
-                avg_res = cursor.fetchone()
-                if avg_res and avg_res[0] is not None: avg_score = round(avg_res[0], 1)
-            except: pass
 
-            all_scores.append({
-                "exam": exam_name, "course_name": r[1], "score": student_score, 
-                "date": safe_date_str(r[3]), "course_id": course_id, "full": full_score, "class_avg": avg_score
-            })
+@app.get('/api/parent/dashboard')
+def family():
+    child = g.child
+    work = rows('''SELECT content,c.name course,assigned assign_date,due due_date FROM homework h
+                   JOIN teaching c ON h.course=c.id WHERE class_id=? ORDER BY due DESC''',
+                child['class_id'])
+    for task in work:
+        task['is_expired'] = task['due_date'] < date.today().isoformat()
+    marks = rows('''SELECT exam,c.name course_name,score,date,c.id course_id,full,
+                    round(class_avg,2) class_avg FROM results r JOIN teaching c ON c.id=r.course
+                    WHERE student=? ORDER BY date DESC,r.id DESC''', child['id'])
+    log = rows('''SELECT day date,c.name course,status FROM attendance a
+                  JOIN teaching c ON c.id=a.course WHERE student=? ORDER BY day DESC''', child['id'])
+    days = [r for r in log if r['status'] != '请假']
+    rate = 100 * sum(r['status'] != '缺勤' for r in days) / len(days) if days else None
+    mean = sum(r['score']/r['full']*100 for r in marks)/len(marks) if marks else None
+    total = round(mean*.7 + rate*.3) if mean is not None and rate is not None else None
+    label = ('暂无评价' if total is None else '优秀' if total >= 90 else '良好' if total >= 80
+             else '及格' if total >= 60 else '需关注')
+    stats = dict(att_rate=f'{rate:.0f}%' if days else '暂无记录',
+                 hw_count=sum(not t['is_expired'] for t in work),
+                 last_score=marks[0]['score'] if marks else '暂无记录',
+                 comp_val=total if total is not None else '—', comp_status=label)
+    return dict(status='success', parent_name=g.user['name'], stats=stats, attendance=log,
+                student_info={k: child[k] for k in ('name','class_id','class_name')},
+                homework=work, scores=marks)
 
-        # 4. 考勤 & 🟢 算法准备：计算出勤率
-        cursor.execute("SELECT a.日期, c.课程名称, a.状态 FROM [T-Attendance] a LEFT JOIN [T-Course] c ON a.课程ID=c.课程ID WHERE a.学生ID=? ORDER BY a.日期 DESC", (sid,))
-        att_rows = cursor.fetchall()
-        att = [{"date":safe_date_str(r[0]), "course":r[1], "status":r[2]} for r in att_rows]
 
-        total_att = len(att)
-        absent_count = sum(1 for item in att if item['status'] == '缺勤')
-        
-        att_rate_val = 100.0 # 默认满勤
-        if total_att > 0:
-            att_rate_val = ((total_att - absent_count) / total_att) * 100
-        
-        att_rate_str = f"{int(att_rate_val)}%"
+@app.get('/api/teacher/messages')
+def inbox():
+    return rows("""SELECT m.id,'家长请求沟通 · '||s.name text,sent date FROM messages m
+                   JOIN students s ON s.id=m.student WHERE teacher=? AND unread=1 ORDER BY sent DESC""",
+                g.uid)
 
-        # 🟢 [核心修改] 综合评价算法实现
-        # 权重设置：成绩 70% + 出勤 30%
-        # 如果没有成绩记录，暂时完全由出勤决定
-        
-        avg_academic_score = 0
-        if valid_exams_count > 0:
-            avg_academic_score = total_score_percent / valid_exams_count
-        
-        # 计算综合分
-        if valid_exams_count == 0:
-            # 无成绩时，只看出勤（或者给一个基础分，这里选择只看出勤）
-            comp_val = att_rate_val
-        else:
-            comp_val = (avg_academic_score * 0.7) + (att_rate_val * 0.3)
-        
-        # 如果是完全新用户（无考勤无成绩），给个默认值 100
-        if valid_exams_count == 0 and total_att == 0:
-            comp_val = 100
 
-        comp_val = int(comp_val)
-        
-        # 评级逻辑
-        if comp_val >= 90: comp_status = "优秀"
-        elif comp_val >= 80: comp_status = "良好"
-        elif comp_val >= 60: comp_status = "及格"
-        else: comp_status = "需努力"
+@app.post('/api/teacher/read_msg')
+def read():
+    if not query('UPDATE messages SET unread=0 WHERE teacher=? AND id=?', g.uid, field('msgID')).rowcount:
+        abort(404)
+    return success()
 
-        return jsonify({
-            "status":"success", "parent_name":pname, 
-            "student_info":{"name":student_name, "class_id":class_id, "class_name": class_full_name},
-            "attendance":att, "homework":hw_all, "scores":all_scores,
-            "stats": {
-                "att_rate": att_rate_str, 
-                "hw_count": active_hw_count, 
-                "last_score": all_scores[0]['score'] if all_scores else 0, 
-                "comp_val": comp_val,       # 🟢 返回计算后的综合分
-                "comp_status": comp_status  # 🟢 返回评级
-            }
-        })
-    except Exception as e: 
-        print(f"Parent Dashboard Error: {e}")
-        return jsonify({"status":"error", "message":f"查询失败: {str(e)}"})
-    finally: conn.close()
 
-@app.route('/api/teacher/messages', methods=['GET'])
-def get_msgs():
-    tid = request.args.get('teacherID')
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 沟通ID, 学生ID, 日期 FROM [T-Communication] WHERE 教师ID=? AND 状态=1", (tid,))
-        rows = cursor.fetchall()
-        res = []
-        for r in rows:
-            sid = r[1]; s_name = "未知学生"
-            try:
-                cursor.execute("SELECT 姓名 FROM [T-Student] WHERE 学生ID=?", (str(sid),))
-                s_row = cursor.fetchone()
-                if s_row: s_name = s_row[0]
-            except: pass
-            res.append({"id": r[0], "text": f"家长请求沟通 (学生:{s_name})", "date": safe_date_str(r[2], '%Y-%m-%d %H:%M')})
-        return jsonify(res)
-    except Exception as e: return jsonify([{"id": 0, "text": f"系统报错: {str(e)}", "date": "请截图"}])
-    finally: conn.close()
+@app.get('/api/parent/messages')
+def history():
+    return rows('''SELECT sent date,1-unread is_read FROM messages
+                   WHERE parent=? AND student=? ORDER BY sent DESC''', g.uid, g.child['id'])
 
-@app.route('/api/parent/messages', methods=['GET'])
-def get_parent_msgs():
-    pid = request.args.get('parentID'); conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 日期, 状态 FROM [T-Communication] WHERE 家长ID=? ORDER BY 日期 DESC", (pid,))
-        res = []
-        for r in cursor.fetchall():
-            status_val = r[1]
-            is_read = (str(status_val) == '0' or status_val == 0 or status_val is False)
-            res.append({"date": safe_date_str(r[0], '%Y-%m-%d %H:%M'), "is_read": is_read})
-        return jsonify(res)
-    except: return jsonify([])
-    finally: conn.close()
 
-@app.route('/api/parent/send_msg', methods=['POST'])
-def p_send():
-    d = request.json; conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("SELECT 学生ID FROM [T-Parent] WHERE 家长ID=?", (d['pid'],)); sid = cursor.fetchone()[0]
-        cursor.execute("SELECT 班级ID FROM [T-Student] WHERE 学生ID=?", (str(sid),)); class_id = cursor.fetchone()[0]
-        cursor.execute("SELECT 班主任ID FROM [T-Class] WHERE 班级ID=?", (class_id,)); tid = cursor.fetchone()[0]
-        now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        try: cursor.execute("INSERT INTO [T-Communication] (学生ID,家长ID,教师ID,日期,状态) VALUES (?,?,?,?,1)", (sid, d['pid'], tid, now))
-        except: cursor.execute("INSERT INTO [T-Communication] (沟通ID,学生ID,家长ID,教师ID,日期,状态) VALUES (?,?,?,?,?,1)", (int(datetime.datetime.now().timestamp()), sid, d['pid'], tid, now))
-        conn.commit(); return jsonify({"status":"success", "message":"沟通请求已发送"})
-    except Exception as e: return jsonify({"status":"error", "message":f"发送失败: {str(e)}"})
-    finally: conn.close()
+@app.post('/api/parent/send_msg')
+def send():
+    query('INSERT INTO messages VALUES(NULL,?,?,?,?,1)', g.child['id'], g.uid,
+          g.child['head'], datetime.now().isoformat(' ', 'minutes'))
+    return success('已向班主任发送沟通请求')
 
-@app.route('/api/teacher/read_msg', methods=['POST'])
-def read_msg():
-    conn = get_db_connection(); cursor = conn.cursor()
-    try:
-        cursor.execute("UPDATE [T-Communication] SET 状态=0 WHERE 沟通ID=?", (request.json['msgID'],))
-        conn.commit(); return jsonify({"status":"success"})
-    finally: conn.close()
 
-@app.route('/api/teacher/export', methods=['GET'])
-def export_file():
-    export_type = request.args.get('type'); teacher_id = request.args.get('teacherID'); course_id = request.args.get('courseID')
-    conn = get_db_connection(); cursor = conn.cursor(); output = io.StringIO(); writer = csv.writer(output); 
-    try:
-        if export_type == 'homework':
-            writer.writerow(['ID', '课程', '内容', '布置日期', '截止日期'])
-            cursor.execute("SELECT h.作业ID, c.课程名称, h.作业内容, h.布置日期, h.截止日期 FROM [T-Homework] h, [T-Course] c WHERE h.课程ID=c.课程ID AND c.教师ID=? ORDER BY h.布置日期 DESC", (teacher_id,))
-            for r in cursor.fetchall(): writer.writerow([r[0], r[1], r[2], safe_date_str(r[3]), safe_date_str(r[4])])
-        elif export_type == 'score':
-            writer.writerow(['日期', '考试', '姓名', '分数', '满分'])
-            cursor.execute("SELECT sc.考试日期, sc.考试名称, s.姓名, sc.分数, sc.满分 FROM [T-Score] sc, [T-Student] s WHERE sc.学生ID=s.学生ID AND sc.课程ID=? ORDER BY sc.考试日期 DESC", (course_id,))
-            for r in cursor.fetchall(): writer.writerow([safe_date_str(r[0]), r[1], r[2], r[3], r[4]])
-        elif export_type == 'attendance':
-             writer.writerow(['日期', '姓名', '状态'])
-             cursor.execute("SELECT a.日期, s.姓名, a.状态 FROM [T-Attendance] a, [T-Student] s WHERE a.学生ID=s.学生ID AND a.课程ID=? ORDER BY a.日期 DESC", (course_id,))
-             for r in cursor.fetchall(): writer.writerow([safe_date_str(r[0]), r[1], r[2]])
-        return Response("\ufeff" + output.getvalue(), mimetype="text/csv", headers={"Content-disposition": f"attachment; filename={export_type}.csv"})
-    except Exception as e: return Response(f"导出失败: {str(e)}", status=500)
-    finally: conn.close()
+@app.get('/api/teacher/export')
+def export():
+    kind = field('type')
+    reports = {'homework': (homework, '作业ID 课程名称 作业内容 布置日期 截止日期'),
+               'score': (scores, '记录ID 姓名 考试 分数 日期 满分'),
+               'attendance': (attendance, '记录ID 姓名 日期 状态')}
+    if kind not in reports:
+        abort(400)
+    load, headings = reports[kind]
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(headings.split())
+    for row in load():
+        writer.writerow(["'" + v if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@'))
+                         else v for v in row.values()])
+    return Response('\ufeff'+out.getvalue(), mimetype='text/csv',
+                    headers={'Content-Disposition': f'attachment; filename={kind}.csv'})
+
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    if app.config['DATABASE'] == DB and not DB.exists():
+        initialize(DB)
+    if not app.config['DATABASE'].is_file():
+        raise SystemExit('请检查 SCHOOL_DB 路径')
+    app.run(host='127.0.0.1')

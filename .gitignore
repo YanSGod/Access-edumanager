@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.sqlite*
+*.laccdb
+instance/
+*.accdb
+!Sample.accdb
