@@ -281,8 +281,8 @@ function renderParentChart() {
             {
                 label: useScaled?'我的成绩(折合)':'我的成绩(原始)',
                 data: studentData,
-                borderColor: '#167762',
-                backgroundColor: 'rgba(22, 119, 98, 0.1)',
+                borderColor: '#345fb5',
+                backgroundColor: 'rgba(52, 95, 181, 0.1)',
                 fill: 'origin',
                 tension: 0.3
             },
