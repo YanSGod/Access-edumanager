@@ -95,3 +95,16 @@ footer.book-line button { border:none; color:var(--primary); }
     .brief select { max-width:100px; }
 }
 .toast-container { pointer-events:none; top:auto!important; bottom:0; } .toast-container .btn-close { pointer-events:auto; }
+
+html:lang(en) .edition h1 { font-family:Georgia,serif; letter-spacing:-.02em; }
+.language { border:0; background:transparent; padding:6px 9px; color:inherit; font-size:13px; white-space:nowrap; }
+.language:hover,.language:focus-visible { text-decoration:underline; }
+.login-right .language { color:#2057a8; margin-top:10px; }
+:lang(en) .sidebar .nav-link { padding-inline:9px; }
+@media(max-width:760px) {
+    .demo-ribbon span { display:none; }
+    .demo-ribbon { gap:2px; padding-inline:6px; }
+    html:lang(en) .sidebar .nav.flex-column { overflow-x:auto; justify-content:flex-start; }
+    html:lang(en) .sidebar .nav-link { padding-inline:6px; font-size:12px; }
+    html:lang(en) .family-head { flex-wrap:wrap; }
+}
