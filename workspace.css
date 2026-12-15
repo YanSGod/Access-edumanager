@@ -1,0 +1,137 @@
+/* Shared shell. Keep the schedule and records in the same reading column. */
+:root {
+    --primary:#2359bd;
+    --ink:#1f252e;
+    --muted:#67717f;
+    --line:#e5e7eb;
+    --soft:#f6f7f9;
+    --bs-primary-rgb:35,89,189;
+    --bs-link-color-rgb:35,89,189;
+}
+body { color:var(--ink); background:white; font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif; font-variant-numeric:tabular-nums; }
+button,select { color:inherit; background:none; border:none; }
+button:disabled { opacity:.35; }
+button:hover:not(:disabled),.family-head button:hover { color:var(--primary); }
+button:focus-visible,a:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.btn,.form-control,.form-select,.rounded-pill { font-size:14px; border-radius:6px!important; }
+.btn-primary,.btn-primary:hover { background:var(--primary); color:white!important; padding:8px 15px; }
+.demo-ribbon { display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 14px; background:#f1f3f6; color:#536071; font-size:13px; border-bottom:1px solid var(--line); }
+.demo-ribbon a { text-decoration:none; color:inherit; padding:4px 12px; border-radius:5px; }
+.demo-ribbon a[aria-current] { color:#163d86; background:white; box-shadow:0 1px 3px #13254524; font-weight:600; }
+.demo-ribbon a:last-child { position:absolute; right:16px; }
+.demo-ribbon span { position:absolute; left:22px; }
+.demo :is([onclick="logout()"],[onclick="openChangePwdModal()"],[onclick="pSendMsg()"]) { display:none; }
+.demo .sidebar .mt-5 { display:none; }
+.login-wrap { min-height:100svh; padding:24px; background:white; }
+.login-card { display:block; max-width:370px; min-height:auto; box-shadow:none; }
+.login-right { padding:0; }
+.login-right h1 { font-size:21px; margin-bottom:46px; color:var(--primary); }
+.login-right h3 { font-size:24px; }
+.sidebar { width:208px; background:#f7f8fa; border-color:var(--line); }
+.sidebar > div:first-child { color:#21272f!important; font-size:19px!important; margin:4px 6px 35px!important; }
+.sidebar > div:first-child i,.family-head strong i { color:var(--primary); }
+.sidebar .nav-link { font-size:14px; padding:9px 12px; border-radius:6px; margin:2px 0; color:#444d59; }
+.sidebar .nav-link.active,.sidebar .nav-link:hover { color:#174aa7; background:#e6edfb; transform:none; }
+#teacher-dashboard .col-md-10 { flex:1; min-width:0; padding:0 3.5% 40px!important; max-width:1500px; }
+.bar,.family-head { display:flex; align-items:center; gap:14px; height:65px; border-bottom:1px solid var(--line); margin:0 0 34px; }
+.bar strong { font-size:15px; margin-right:auto; }
+.bar button { position:relative; font-size:18px; }
+.bar .school-date,.student p { font-size:13px; color:var(--muted); margin:0; }
+#avatar { background:#e5edfc; color:#214c9e; display:grid; place-items:center; border-radius:50%; width:29px; height:29px; margin-right:-7px; }
+#t-panel-home { display:grid; grid-template-columns:minmax(0,1fr) minmax(215px,26%); gap:5%; }
+h1,.student h1 { font-size:26px; font-weight:650; margin:0; }
+h2,.info-card h5,.section-title h5 { margin:0; font-size:17px; font-weight:600; }
+.section-title { display:flex; justify-content:space-between; align-items:center; margin:0 0 24px; }
+.planner { display:flex; align-items:center; gap:7px; margin-bottom:16px; }
+.planner button,.planner select { font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:5px; }
+.planner select { margin-right:auto; max-width:28%; }
+.planner [aria-pressed=true] { color:var(--primary); border-color:#c7d8f7; background:#f1f5fd; }
+#week { display:grid; grid-template-columns:repeat(7,1fr); border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:28px; }
+#week button { display:grid; justify-items:center; gap:5px; padding:7px 0; border-radius:6px; position:relative; }
+#week button:hover { background:var(--soft); }
+#week button[aria-pressed=true] { background:#eef3ff; box-shadow:inset 0 -2px var(--primary); }
+#week button span { color:var(--muted); font-size:12px; }
+#week button b { font:600 17px/32px "Segoe UI",sans-serif; width:32px; }
+#week button:first-child span { color:var(--primary); }
+#week button small { height:4px; min-width:4px; font-size:0; }
+#week button small:not(:empty) { background:var(--primary); border-radius:50%; }
+#week button.today b { background:var(--primary); color:white; border-radius:50%; }
+#teacher-due h3,#parent-due h3 { font-size:14px; font-weight:600; margin:24px 0 0; padding-bottom:10px; border-bottom:1px solid var(--line); }
+h3.today { color:#ba452f; }
+:is(#teacher-due,#parent-due) article { display:flex; gap:11px; align-items:center; padding:14px 1px; border-bottom:1px solid #edf0f3; }
+article i { font-size:16px; color:var(--muted); }
+article span { overflow-wrap:anywhere; }
+article small { margin-left:auto; color:var(--muted); min-width:3em; max-width:30%; text-align:right; overflow-wrap:anywhere; }
+aside { padding:9px 0 0 24px; border-left:1px solid var(--line); }
+aside h3 { font-size:15px; margin:22px 0 4px; font-weight:600; }
+aside small { color:var(--muted); }
+.inbox { display:flex; width:100%; gap:10px; align-items:center; padding:18px 0; border-bottom:1px solid var(--line); }
+.inbox b { margin-left:auto; color:var(--primary); }
+.warning-item { margin:15px 0; padding:12px 0; background:none; border:none; border-bottom:1px solid var(--line); border-radius:0; }
+.warning-item .small { margin-top:5px; }
+.jump { padding:0; font-size:13px; color:var(--primary); }
+.info-card,.info-card:hover { box-shadow:none; background:none; padding:0 0 22px; border-radius:0; transform:none; }
+.info-card .d-flex { flex-wrap:wrap; gap:9px; }
+.table>:not(caption)>*>* { padding:11px 8px; }
+.table th { color:#4b5666; background:var(--soft); }
+#parent-dashboard { max-width:1090px; padding:0 26px!important; }
+.family-head { margin-bottom:30px; }
+.family-head strong { font-size:19px; color:var(--ink); }
+.family-head button { color:var(--muted); }
+.student { display:flex; align-items:baseline; gap:14px; padding-bottom:23px; border-bottom:1px solid var(--line); margin-bottom:28px; }
+.student p { order:3; margin-left:auto; }
+#p-student-info { color:var(--muted); }
+.overview { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:6%; margin:0; }
+.overview>div { min-width:0; }
+.overview article { border-top:0; }
+.overview .section-title button,#progress-note { font-size:13px; color:var(--primary); }
+.overview h5 { border:none!important; padding:0!important; }
+.family-metrics { display:block; margin:0; }
+.family-metrics button { width:100%; padding:10px 0; background:none; border:none; border-radius:0; box-shadow:none!important; border-top:1px solid var(--line); font-weight:400; color:var(--ink); }
+.family-metrics button i { display:inline; color:#697484!important; background:none!important; font-size:15px; }
+.family-metrics b { display:inline; margin:0; float:right; font-size:14px; }
+#parent-dashboard>.info-card { margin:30px 0; padding:20px 0; border-top:1px solid var(--line); flex-wrap:wrap; gap:15px; }
+@media(max-width:1060px) {
+    #t-panel-home,.overview { grid-template-columns:minmax(0,1fr); gap:24px; }
+    aside { padding:20px 0; border:none; border-top:1px solid var(--line); }
+}
+@media(max-width:767px) {
+    .sidebar { width:100%; min-height:0; padding:8px 12px!important; }
+    .sidebar > div:first-child,.bar strong,#avatar { display:none!important; }
+    .sidebar .nav-link { font-size:13px; text-align:center; padding:6px 0; }
+    .sidebar .nav-link i { font-size:16px; }
+    #teacher-dashboard .col-md-10 { width:100%; flex:auto; padding:0 16px 32px!important; }
+    .bar { height:46px; margin-bottom:18px; }
+    .bar .school-date { margin-right:auto; }
+    .section-title { margin-bottom:15px; }
+    .planner { gap:4px; flex-wrap:wrap; }
+    .planner button,.planner select { padding:4px; font-size:12px; }
+    #week { margin-bottom:12px; padding-bottom:8px; }
+    h1,.student h1 { font-size:21px; }
+    #parent-dashboard { padding:0 17px!important; }
+    .family-head { margin-bottom:16px; height:auto; padding:13px 0; }
+    .family-head strong { font-size:16px; }
+    .student { flex-wrap:wrap; gap:6px 12px; margin-bottom:20px; padding-bottom:16px; }
+    .student p { width:100%; }
+    .overview { gap:0; }
+    .demo-ribbon { justify-content:space-between; }
+    .demo-ribbon span,.demo-ribbon a:last-child { position:static; }
+    .demo-ribbon a { padding:4px 7px; }
+    .login-wrap { background:white; }
+    .login-right { padding:8px; }
+}
+.info-card { border:0; }
+#week button.today span { color:var(--primary); }
+#week button:not(.today) span { color:var(--muted); }
+#week button.today small { background:var(--primary); }
+#week button.today small:empty { background:none; }
+.family-metrics button:hover { color:var(--primary); }
+#parent-dashboard .btn-group .btn { border-radius:0!important; }
+#parent-dashboard .btn-group label:first-of-type { border-radius:5px 0 0 5px!important; }
+#parent-dashboard .btn-group label:last-of-type { border-radius:0 5px 5px 0!important; }
+@media (max-width:767px) {
+    .sidebar .mt-5 { display:flex; }
+    .sidebar .mt-5 button { font-size:12px; padding:4px; }
+    #teacher-dashboard .bar { gap:9px; }
+    .info-card .gap-2 { max-width:100%; }
+}

@@ -1,0 +1,97 @@
+body { font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif; color:#202731; }
+.demo-ribbon,.family-head,.sidebar { background:#1b2e47; color:white; }
+.demo-ribbon { height:54px; }
+.demo-ribbon a,.demo-ribbon a[aria-current] { background:none; border-radius:0; color:white; box-shadow:none; padding:7px 10px; border-bottom:3px solid transparent; }
+.demo-ribbon a[aria-current] { border-color:#ffb189; }
+.demo-ribbon span { color:#dbe3ed; }
+#teacher-dashboard>.row { display:block; }
+#teacher-dashboard .sidebar { width:100%; min-height:auto; display:flex; align-items:center; gap:32px; padding:0 4%!important; height:60px; }
+.sidebar>div:first-child { color:white!important; margin:0!important; font-size:17px!important; }
+.sidebar .nav.flex-column { flex-direction:row!important; align-items:center; flex:1; gap:14px; }
+.sidebar .nav-link,.sidebar .nav-link.active,.sidebar .nav-link:hover { display:block; color:#dce4ef!important; background:none; border-radius:0; padding:0 6px; height:46px; border-bottom:3px solid transparent; margin:0; width:auto; }
+.sidebar .nav-link.active { border-color:#ffb189; color:white!important; }
+.sidebar i,.bar strong { display:none!important; }
+.sidebar .mt-5 { margin:0 0 0 auto!important; padding:0!important; display:flex; border:none!important; }
+.demo #teacher-dashboard .sidebar { background:white; height:51px; border-bottom:1px solid var(--line); }
+.demo .sidebar .nav-link,.demo .sidebar>div:first-child { color:#1b2e47!important; }
+.demo .sidebar .nav-link.active { color:#2057a8!important; border-color:#2057a8; }
+#teacher-dashboard .col-md-10 { width:100%; max-width:1240px; padding:0 4% 35px!important; }
+.bar { height:54px; border:0; margin-bottom:6px; }
+.bar .school-date { margin-right:auto; }
+.book-line,.edition { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.book-line button,.book-line select { font-size:14px; border:1px solid #d8dde3; border-radius:5px; padding:7px 12px; max-width:100%; }
+.book-line .btn-primary { margin-left:auto; background:#2057a8; color:white; }
+.controls { margin:20px 0 10px; gap:8px; }
+.controls label { margin-right:auto; color:#526070; }
+#feedback,footer.book-line,.edition small,.brief small { color:#5b6879; font-size:13px; }
+#feedback { min-height:25px; }
+#feedback.error,.sheet .error { color:#ac321c; }
+.sheet { overflow:auto; max-height:62vh; border:1px solid #d9dfe7; border-radius:6px; }
+.sheet table { width:100%; min-width:710px; border-collapse:separate; border-spacing:0; text-align:right; }
+.sheet th,.sheet td { height:44px; padding:0 18px; border-bottom:1px solid #e6eaf0; }
+.sheet th { position:sticky; top:0; z-index:2; color:#49566b; font-size:13px; font-weight:500; height:60px; background:#f6f8fa; }
+.sheet th small { display:block; color:#687587; font-size:12px; }
+.sheet :is(th,td):first-child { text-align:left; position:sticky; left:0; z-index:1; background:white; border-right:1px solid #dee3e9; }
+.sheet th:first-child { z-index:3; background:#f6f8fa; }
+.sheet td:first-child small { display:inline-block; color:#717e91; font-size:12px; min-width:50px; }
+.sheet :is(td,th):last-child { text-align:left; font-size:13px; width:14%; }
+.sheet td:last-child { color:#607082; }
+.sheet td.missing { color:#965306; }
+.sheet tr:focus-within td { background:#edf4ff; }
+.sheet .entry { background:#f1f6ff; border-inline:1px solid #ccdafa; padding:0; width:18%; }
+.sheet th.entry { padding:0 18px; background:#dfeaff; color:#164a95; }
+.sheet input { background:transparent; width:100%; height:43px; padding:0 17px; text-align:right; border:0; outline:none; border-radius:0; }
+.sheet input:focus { background:white; outline:2px solid #275fb7; outline-offset:-2px; }
+.sheet input[aria-invalid=true] { background:#ffebe6; color:#ad311c; }
+footer.book-line { margin:12px 0; justify-content:space-between; }
+footer.book-line button { border:none; color:var(--primary); }
+#parent-dashboard { max-width:715px; }
+.family-head { padding:0 16px; margin-bottom:22px; height:56px; }
+.family-head strong,.family-head button,.family-head span,.family-head strong i { color:white; }
+.demo .family-head { background:white; height:43px; margin-bottom:14px; padding:0; }
+.demo .family-head :is(strong,i,span) { color:#1b2e47; }
+.edition { justify-content:space-between; border-bottom:2px solid #202731; padding-bottom:14px; align-items:baseline; }
+.edition h1 { font:700 30px/1.4 "Songti SC",SimSun,serif; }
+#focus-task:not([hidden]) { display:flex; gap:22px; align-items:center; padding:22px 0; }
+#task-photo { flex:0 0 34%; }
+#task-photo img { width:100%; height:165px; object-fit:cover; object-position:center 45%; }
+#task-deadline { color:#a33a24; font-size:13px; }
+#task-course { font-size:23px; margin:8px 0; }
+#task-content { color:#455262; line-height:1.85; margin:0; overflow-wrap:anywhere; }
+.brief { border-top:1px solid #c9cdd2; padding:18px 0; }
+.brief h2 { margin-right:auto; }
+.brief .book-line { gap:8px; margin-bottom:10px; }
+.brief .book-line button { border:none; color:var(--primary); padding:0; }
+#parent-due>div { display:flex; justify-content:space-between; gap:10px; padding:7px 0; overflow-wrap:anywhere; }
+#parent-due time { color:#92412b; font-size:13px; white-space:nowrap; }
+#plot { display:grid; gap:12px; margin:12px 0; }
+.result { display:grid; grid-template-columns:105px 1fr 50px; align-items:center; gap:10px; font-size:14px; }
+.result small { display:block; font-size:11px; }
+.track { background:#edf0f4; height:9px; position:relative; }
+.track div { height:100%; background:#3767ae; }
+.track i { position:absolute; top:-3px; height:15px; border-left:2px solid #202731; }
+.result b { text-align:right; }
+@media(max-width:850px){
+    #teacher-dashboard .sidebar { flex-wrap:wrap; height:auto; gap:0; padding:0 8px!important; }
+    #teacher-dashboard .sidebar>div:first-child { display:none!important; }
+    .sidebar .nav.flex-column { display:flex; justify-content:space-between; gap:0; }
+    .sidebar .nav-link { font-size:13px; padding:0 3px; }
+    .sidebar .mt-5 { width:100%; justify-content:flex-end; }
+    .sidebar .mt-5 .nav-link { height:30px; }
+    .sheet td,.sheet th { padding:0 10px; }
+    .sheet td:first-child small { display:none; }
+    .controls label { width:100%; }
+    .controls button { font-size:13px; padding:6px 8px; }
+    .edition h1 { font-size:25px; }
+    .edition { gap:4px; }
+    #focus-task:not([hidden]) { gap:12px; padding:18px 0; }
+    #task-photo img { height:132px; }
+    #task-course { font-size:20px; }
+    .brief { padding:14px 0; font-size:14px; }
+    .family-head { height:auto; gap:4px; padding:12px; }
+    .family-head strong { font-size:15px; }
+    .family-head button { padding:2px 4px; font-size:12px; }
+    .book-line select { max-width:210px; }
+    .brief select { max-width:100px; }
+}
+.toast-container { pointer-events:none; top:auto!important; bottom:0; } .toast-container .btn-close { pointer-events:auto; }
