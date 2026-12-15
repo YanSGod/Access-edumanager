@@ -2,3 +2,4 @@
 *.py text eol=lf
 *.bat text eol=crlf
 *.accdb binary
+static/vendor/** -text -diff

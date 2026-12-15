@@ -156,7 +156,7 @@ def students():
 
 @app.get('/api/course/exams')
 def exams():
-    return rows('SELECT title name,maximum full,day FROM exams WHERE course=? ORDER BY day DESC',
+    return rows('SELECT title name,maximum AS full,day FROM exams WHERE course=? ORDER BY day DESC',
                 field('courseID'))
 
 

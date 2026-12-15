@@ -5,3 +5,7 @@ __pycache__/
 instance/
 *.accdb
 !Sample.accdb
+build/
+dist/
+*.spec
+portable-build.log

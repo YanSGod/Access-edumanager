@@ -2,12 +2,14 @@ import argparse
 import json
 import math
 import sqlite3
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 from werkzeug.security import generate_password_hash
 
 ROOT = Path(__file__).resolve().parent
-DB = ROOT / 'instance' / 'school.sqlite'
+DATA_ROOT = Path(sys.executable).parent if getattr(sys, 'frozen', False) else ROOT
+DB = DATA_ROOT / 'instance' / 'school.sqlite'
 
 
 def connect(path):

@@ -105,3 +105,9 @@ class SchoolTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             initialize(self.path)
         self.login()
+
+    def test_exam_options(self):
+        self.login()
+        result = self.client.get('/api/course/exams?courseID=1')
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual([r['full'] for r in result.json], [100]*3)

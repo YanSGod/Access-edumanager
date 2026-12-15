@@ -1,0 +1,9 @@
+知行家校 · Windows x64
+
+1. 完整解压 ZIP 到可写文件夹，保留 _internal 目录。
+2. 双击 Zhixing.exe，等待浏览器自动打开。使用期间保留控制台窗口。
+3. 教师账号 teacher，家长账号 parent，演示密码均为 Demo2026!。请选择对应身份。
+4. 按 Ctrl+C 关闭服务。数据保存在程序旁的 instance/school.sqlite。
+
+仅用于虚构数据演示。请勿输入真实学生资料或对公网开放。
+项目主页 https://github.com/YanSGod/Access-edumanager
