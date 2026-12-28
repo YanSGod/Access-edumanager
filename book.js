@@ -4,6 +4,7 @@ const book = (() => {
     const online = document.body.classList.contains('demo');
     const changed = row => row.value !== row.original;
     const dirty = () => roster.some(changed);
+    const visible = i => !el('mark-'+i).closest('tr').hidden;
     const valid = value => value === '' || (/^\d+(\.\d+)?$/.test(value) && Number(value) <= current.maximum);
     function note(message,error=false) {
         el('feedback').textContent = tr(message);
@@ -27,14 +28,33 @@ const book = (() => {
         };
         el('book-exam').onchange = () => {
             if (!canLeave()) el('book-exam').value = current.exam_id;
-            else selectExam();
+            else {
+                exams = exams.filter(e => e.exam_id !== 'draft');
+                el('book-exam').querySelector('[value=draft]')?.remove();
+                selectExam();
+            }
         };
+        el('new-exam').onclick = () => {
+            el('exam-form').reset();
+            el('exam-day').value = today();
+            el('exam-info').textContent = tr('首次保存成绩时才会创建考试。');
+            el('exam-dialog').showModal();
+        };
+        el('cancel-exam').onclick = () => el('exam-dialog').close();
+        el('exam-form').onsubmit = startExam;
+        el('book-find').oninput = filterRows;
         el('publish').onclick = save;
         el('publish').textContent = online ? tr('保存到本次演示') : tr('保存并同步家长端');
         el('skip').onclick = () => {
             const index = roster.findIndex(r => !r.value || !valid(r.value));
             if (index < 0) note(tr('本列已全部录入'));
-            else focus(index);
+            else {
+                if (!visible(index)) {
+                    el('book-find').value = '';
+                    filterRows();
+                }
+                focus(index);
+            }
         };
         el('undo').onclick = () => {
             const previous = history.pop();
@@ -45,12 +65,52 @@ const book = (() => {
         el('restore').onclick = () => { if (canLeave() && current) selectExam(); };
         load();
     }
+    function startExam(event) {
+        event.preventDefault();
+        const title = el('exam-title').value.trim();
+        const day = el('exam-day').value;
+        const maximum = el('exam-max').valueAsNumber;
+        if (!title || !Number.isFinite(maximum) || maximum <= 0 || day.length !== 10) {
+            el('exam-info').textContent = tr('考试名称请控制在 80 字以内，满分须大于零');
+            return;
+        }
+        if (exams.some(x => x.exam_id !== 'draft' && x.title === title && x.day === day)) {
+            el('exam-info').textContent = tr('当天已有同名考试，请在成绩簿选择该场考试');
+            return;
+        }
+        if (!canLeave()) return;
+        el('exam-dialog').close();
+        exams = exams.filter(e => e.exam_id !== 'draft');
+        exams.push({exam_id:'draft',title,day,maximum,points:new Map()});
+        choose('draft');
+        focus(0);
+    }
+    function choose(id) {
+        const select = el('book-exam');
+        select.replaceChildren(...exams.map(x =>
+            new Option((x.exam_id === 'draft' ? tr('新考试')+' · ' : '')+x.title+' · '+x.day,x.exam_id)));
+        select.value = id;
+        select.disabled = false;
+        selectExam();
+    }
+    function filterRows() {
+        const key = el('book-find').value.trim().toLowerCase();
+        let matches = 0;
+        roster.forEach((r,i) => {
+            const match = [r.name,r.number].some(t => t.toLowerCase().includes(key));
+            el('mark-'+i).closest('tr').hidden = !match;
+            if (match) matches++;
+        });
+        el('book-empty').hidden = matches !== 0;
+    }
     async function load(preferred) {
         const seq = ++requestId;
         course = el('book-course').value;
-        roster = []; current = null;
+        roster = []; current = null; exams = [];
+        el('book-summary').hidden = el('book-empty').hidden = true;
+        el('book-find').value = '';
         ['grades','heads','book-exam'].forEach(id => el(id).replaceChildren());
-        for (const id of ['publish','undo','restore','skip']) el(id).disabled = true;
+        for (const id of ['publish','undo','restore','skip','new-exam','book-find','book-exam']) el(id).disabled = true;
         if (!course) return note(tr('暂无授课班级'));
         note(tr('正在读取成绩…'));
         try {
@@ -58,23 +118,26 @@ const book = (() => {
             const data = await response.json();
             if (seq !== requestId) return;
             if (!response.ok) return note(data.message,true);
-            roster = data.roster;
+            if (!data.roster.length) return note('本班还没有学生');
+            el('new-exam').disabled = false;
             const groups = new Map();
             for (const r of data.records) {
                 if (!groups.has(r.exam_id)) groups.set(r.exam_id,{...r, points:new Map()});
                 groups.get(r.exam_id).points.set(r.student,r.points);
             }
             exams = [...groups.values()];
-            if (!exams.length) return note(tr('暂无考试，请在“成绩管理”录入首条成绩。'));
-            el('book-exam').replaceChildren(...exams.map(x => new Option(x.title+' · '+x.day,x.exam_id)));
-            el('book-exam').value = groups.has(preferred) ? preferred : exams.at(-1).exam_id;
-            selectExam();
+            roster = data.roster;
+            if (!exams.length) return note('点击“新建考试”，开始录入第一列成绩。');
+            choose(groups.has(preferred) ? preferred : exams.at(-1).exam_id);
         } catch {
             if (seq === requestId) note(tr('无法读取成绩，请重新打开成绩簿。'),true);
         }
     }
     function selectExam() {
         current = exams.find(x => String(x.exam_id) === el('book-exam').value);
+        el('book-find').value = '';
+        el('book-find').disabled = false;
+        el('book-summary').hidden = false;
         history = [];
         roster.forEach(r => {
             r.original = String(current.points.get(r.id) ?? '');
@@ -91,34 +154,45 @@ const book = (() => {
         if (input) { input.focus(); input.select(); }
     }
     function update() {
-        let filled = 0, errors = 0;
+        let filled = 0, errors = 0, sum = 0, low = 0, edits = 0;
         roster.forEach((r,i) => {
             const wrong = !valid(r.value) || (!r.value && r.original !== '');
             const status = el('state-'+i);
             status.textContent = wrong ? tr('请核对') : changed(r) ? tr('已修改') : r.value ? tr('已保存') : tr('待录入');
             status.className = wrong ? 'error' : !r.value ? 'missing' : '';
             el('mark-'+i).setAttribute('aria-invalid',wrong);
+            if (changed(r)) edits++;
             if (wrong) errors++;
-            else if (r.value) filled++;
+            else if (r.value) {
+                filled++;
+                sum += Number(r.value);
+                if (Number(r.value) < current.maximum*.6) low++;
+            }
         });
+        el('book-count').textContent = filled+' / '+roster.length;
+        el('book-progress').max = roster.length;
+        el('book-progress').value = filled;
+        el('book-average').textContent = filled ? +(sum/filled).toFixed(2) : '—';
+        el('book-missing').textContent = roster.length-filled-errors;
+        el('book-low').textContent = low;
         el('publish').disabled = saving || !dirty() || !!errors;
         el('undo').disabled = saving || !history.length;
         el('restore').disabled = saving || !dirty();
         el('skip').disabled = saving || !roster.length;
         if (english) return note(errors ?
             errors+' invalid · Enter 0–'+current.maximum+'. Delete saved grades in Assessments.' :
-            filled+' / '+roster.length+' entered · '+(roster.length-filled)+' missing · Max '+current.maximum, !!errors);
+            'Max '+current.maximum+' · '+(edits ? edits+' unsaved · Preview' : 'Whole class'), !!errors);
         note(errors ? errors+' 处需要核对。分数范围 0 至 '+current.maximum+'，删除已保存的记录请用成绩管理。' :
-            filled+' / '+roster.length+' 人已录入　·　'+(roster.length-filled)+' 人待录入　·　满分 '+current.maximum, !!errors);
+            '满分 '+current.maximum+'　·　'+(edits ? edits+' 处未保存，统计含本次修改' : '统计范围为全班'), !!errors);
     }
     function paint() {
-        const visible = exams.slice(Math.max(0,Math.min(exams.indexOf(current)-3,exams.length-4)));
-        visible.splice(4);
-        el('heads').innerHTML = `<tr><th>${tr('学生')}</th>`+visible.map(x =>
+        const start = Math.max(0,Math.min(exams.indexOf(current)-3,exams.length-4));
+        const columns = exams.slice(start,start+4);
+        el('heads').innerHTML = `<tr><th>${tr('学生')}</th>`+columns.map(x =>
             '<th class="'+(x===current?'entry':'')+'">'+escapeHtml(x.title)+'<small>'+escapeHtml(x.day.slice(5))+' · '+x.maximum+(english?' pts':' 分')+'</small></th>'
         ).join('')+`<th>${tr('录入状态')}</th></tr>`;
         el('grades').innerHTML = roster.map((r,i) => '<tr><td><small>'+escapeHtml(r.number)+'</small>'+escapeHtml(r.name)+'</td>'+
-            visible.map(x => x===current ? '<td class="entry"><input autocomplete="off" inputmode="decimal" id="mark-'+i+'"></td>' :
+            columns.map(x => x===current ? '<td class="entry"><input autocomplete="off" inputmode="decimal" id="mark-'+i+'"></td>' :
             '<td>'+(x.points.get(r.id) ?? '—')+'</td>').join('')+'<td id="state-'+i+'"></td></tr>').join('');
         roster.forEach((r,i) => {
             const input = el('mark-'+i);
@@ -129,33 +203,44 @@ const book = (() => {
             input.onkeydown = e => {
                 if (e.isComposing || !['Enter','ArrowDown','ArrowUp'].includes(e.key)) return;
                 e.preventDefault();
-                if (input.getAttribute('aria-invalid')==='false') focus(i+(e.shiftKey||e.key==='ArrowUp'?-1:1));
+                if (input.getAttribute('aria-invalid')==='true') return;
+                const step = e.shiftKey||e.key==='ArrowUp' ? -1 : 1;
+                for (let next=i+step; next>=0 && next<roster.length; next+=step) {
+                    if (visible(next)) { focus(next); break; }
+                }
             };
             input.onpaste = e => {
                 e.preventDefault();
                 const values = e.clipboardData.getData('text').replace(/\r/g,'').replace(/\n$/,'').split('\n');
+                if (values.length > 1 && el('book-find').value.trim()) {
+                    return note('请先清空搜索，再粘贴整列分数。',true);
+                }
                 if (i+values.length > roster.length || values.some(x => x.includes('\t') || !valid(x.trim()))) {
                     return note(tr('未粘贴。请检查列数、剩余行数和分数范围。'),true);
                 }
                 checkpoint();
                 values.forEach((x,j) => { if (x.trim()) roster[i+j].value = x.trim(); });
                 paint();
-                focus(Math.min(i+values.length,roster.length-1));
+                const next = Math.min(i+values.length,roster.length-1);
+                focus(visible(next) ? next : i);
             };
         });
+        filterRows();
         update();
     }
     async function save() {
         const changes = roster.filter(changed).map(r => ({student:r.id,points:Number(r.value),before:current.points.get(r.id) ?? null}));
-        const examID = current.exam_id;
+        const assessment = current.exam_id === 'draft'
+            ? {examName:current.title,examDate:current.day,fullScore:current.maximum}
+            : {examID:current.exam_id,expectedExam:{title:current.title,day:current.day,maximum:current.maximum}};
         saving = true;
         el('t-panel-book').inert = true;
         try {
             const response = await demoFetch('/api/gradebook',{method:'POST', headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({courseID:course,examID,changes})});
+                body:JSON.stringify({courseID:course,...assessment,changes})});
             const result = await response.json();
             if (!response.ok) return note(result.message,true);
-            await load(examID);
+            await load(result.examID);
             showToast(result.message);
             loadTeacherDashboardStats();
         } catch { note(tr('保存结果未确认，请检查连接后重新核对。'),true); }
@@ -189,11 +274,14 @@ function renderReport(tasks) {
 }
 
 function renderBars(data, scores, averages) {
-    el('plot').innerHTML = data.slice(-4).map(r => {
-        const index = data.indexOf(r);
+    const start = Math.max(0, data.length-4);
+    el('plot').innerHTML = data.slice(start).map((r,offset) => {
+        const index = start + offset;
         const avg = averages[index];
+        const avgText = (english?'Average ':'均分 ')+avg;
         return '<div class="result"><span>'+escapeHtml(r.exam)+'<small>'+escapeHtml(r.date.slice(5))+'</small></span>'+
-            '<div class="track" title="'+(english?'Class average ':'班级均分 ')+avg+'"><div style="width:'+Math.min(100,100*r.score/r.full)+'%"></div>'+
-            '<i style="left:'+Math.min(100,100*r.class_avg/r.full)+'%"></i></div><b>'+scores[index]+'</b></div>';
+            '<div class="track"><div style="width:'+Math.min(100,100*r.score/r.full)+'%"></div>'+
+            '<i style="left:'+Math.min(100,100*r.class_avg/r.full)+'%"></i></div><div class="result-numbers"><b>'+scores[index]+'</b>'+
+            '<small>'+avgText+'</small></div></div>';
     }).join('');
 }

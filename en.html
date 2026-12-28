@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="./campus.svg">
+    <title>Zhixing · Gradebook and parent portal demo | YanSGod</title>
+    <meta name="description" content="Create an assessment, paste scores and print a family report. Try this open-source Flask and SQLite gradebook with sample students, homework and attendance.">
+    <meta name="author" content="YanSGod">
+    <link rel="canonical" href="https://yansgod.github.io/Access-edumanager/en.html">
+    <link rel="alternate" hreflang="zh-CN" href="https://yansgod.github.io/Access-edumanager/">
+    <link rel="alternate" hreflang="en" href="https://yansgod.github.io/Access-edumanager/en.html">
+    <link rel="alternate" hreflang="x-default" href="https://yansgod.github.io/Access-edumanager/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Zhixing · Gradebook and parent portal demo | YanSGod">
+    <meta property="og:description" content="Create an assessment, paste scores and print a family report. Try this open-source Flask and SQLite gradebook with sample students, homework and attendance.">
+    <meta property="og:url" content="https://yansgod.github.io/Access-edumanager/en.html">
+    <meta property="og:image" content="https://raw.githubusercontent.com/YanSGod/Access-edumanager/main/docs/images/grades-en.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"name": "知行家校 · Zhixing", "description": "Create an assessment, paste scores and print a family report. Try this open-source Flask and SQLite gradebook with sample students, homework and attendance.", "url": "https://yansgod.github.io/Access-edumanager/en.html", "applicationCategory": "EducationalApplication", "operatingSystem": "Windows, macOS, Linux", "inLanguage": ["zh-CN", "en"], "codeRepository": "https://github.com/YanSGod/Access-edumanager", "image": "https://raw.githubusercontent.com/YanSGod/Access-edumanager/main/docs/images/grades-en.png", "author": {"@type": "Person", "name": "YanSGod", "url": "https://github.com/YanSGod"}, "@context": "https://schema.org", "@type": ["WebApplication", "SoftwareSourceCode"]}</script>
+    <link href="./vendor/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="./vendor/bootstrap-icons.min.css">
+    <script src="./vendor/chart.umd.js"></script>
+    <link rel="stylesheet" href="./school.css">
+    <link rel="stylesheet" href="./workspace.css">
+    <link rel="stylesheet" href="./book.css">
+</head>
+<body class="demo">
+<div class="demo-ribbon"><span>体验版 · 虚构数据</span>
+<a href="#teacher">教师端</a><a href="#parent">家长端</a>
+<a href="https://github.com/YanSGod/Access-edumanager" target="_blank" rel="noopener">GitHub ↗</a></div>
+
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100">
+        <div id="liveToast" class="toast align-items-center text-white bg-primary border-0" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="toastMsg">操作成功</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loginSection" hidden>
+<input id="userID"><input id="role"><input id="password" value="demo">
+</div>
+<div id="teacher-dashboard" class="container-fluid d-none">
+        <div class="row">
+            <div class="col-md-2 sidebar p-4 fade-in">
+                <div class="d-flex align-items-center mb-5 text-primary fw-bold fs-4">
+                    <i class="bi bi-book-half me-2"></i> 知行家校
+                </div>
+                <div class="nav flex-column nav-pills">
+                    <button type="button" class="nav-link active" onclick="showPanel('book',this)">成绩簿</button>
+                    <button type="button" class="nav-link" onclick="showPanel('home', this)"><i class="bi bi-calendar3 me-2"></i> 日程</button>
+                    <button type="button" class="nav-link" onclick="showPanel('homework', this)"><i class="bi bi-pencil-square me-2"></i> 作业管理</button>
+                    <button type="button" class="nav-link" onclick="showPanel('attendance', this)"><i class="bi bi-calendar-check me-2"></i> 考勤管理</button>
+                    <button type="button" class="nav-link" onclick="showPanel('score', this)"><i class="bi bi-graph-up-arrow me-2"></i> 成绩管理</button>
+
+                    <div class="mt-5 border-top pt-3">
+                        <button type="button" class="nav-link" onclick="openChangePwdModal()"><i class="bi bi-key me-2"></i> 修改密码</button>
+                        <button type="button" class="nav-link text-danger" onclick="logout()"><i class="bi bi-box-arrow-left me-2"></i> 退出系统</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-10 p-4" style="min-height:100vh">
+                <header class="bar">
+                    <strong id="view-title">成绩簿</strong>
+                    <span class="school-date"></span>
+                    <button onclick="showMsgModal()" aria-label="打开沟通记录"><i class="bi bi-inbox"></i><span id="bell-dot" class="badge-dot d-none"></span></button>
+                    <span id="avatar"></span><span id="t-welcome"></span>
+                </header>
+                <div id="t-panel-book">
+                    <div class="book-line">
+                        <h1>成绩簿</h1>
+                        <select id="book-course" aria-label="成绩簿课程"></select>
+                        <button id="new-exam" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i> 新建考试</button>
+                        <button id="publish" class="btn btn-primary" disabled>保存成绩</button>
+                    </div>
+                    <dialog id="exam-dialog" aria-labelledby="exam-heading">
+                        <form id="exam-form">
+                            <h2 id="exam-heading">新建考试</h2>
+                            <label>考试名称<input id="exam-title" required maxlength="80" autofocus autocomplete="off"></label>
+                            <div>
+                                <label>考试日期<input type="date" id="exam-day" required></label>
+                                <label>满分<input type="number" step="any" id="exam-max" min="0" required value="100"></label>
+                            </div>
+                            <p id="exam-info" role="status">首次保存成绩时才会创建考试。</p>
+                            <footer><button type="button" id="cancel-exam">取消</button>
+                                <button type="submit" class="btn btn-primary">开始录入</button></footer>
+                        </form>
+                    </dialog>
+                    <div class="book-line controls">
+                        <label>正在录入　<select id="book-exam"></select></label>
+                        <button id="skip">下一处漏填</button><button id="undo">撤销</button>
+                        <button id="restore">还原本列</button>
+                    </div>
+                    <div id="book-summary" hidden>
+                        <div><span>已录入</span><b id="book-count"></b><progress id="book-progress" aria-label="录入进度"></progress></div>
+                        <div><span>待录入</span><b id="book-missing"></b></div>
+                        <div><span>班级均分</span><b id="book-average"></b></div>
+                        <div><span>低于满分的 60%</span><b id="book-low"></b></div>
+                    </div>
+                    <div class="book-line book-status">
+                        <div id="feedback" role="status"></div>
+                        <label class="book-find"><i class="bi bi-search" aria-hidden="true"></i>
+                            <input id="book-find" type="search" aria-label="查找姓名或学号" placeholder="查找姓名或学号" autocomplete="off">
+                        </label>
+                    </div>
+                    <div class="sheet"><table><thead id="heads"></thead><tbody id="grades"></tbody></table></div>
+                    <p id="book-empty" hidden>没有匹配的学生</p>
+                    <footer class="book-line"><span>Enter 下一位　 Shift + Enter 上一位　 支持粘贴一列</span>
+                    <button onclick="openPanel('score')">修改记录与导出 →</button></footer>
+                </div>
+                <div id="t-panel-home" class="d-none">
+                    <main>
+                        <div class="section-title">
+                            <h1>作业日程</h1>
+                            <button class="btn btn-primary" onclick="openPanel('homework')"><i class="bi bi-plus-lg"></i> 发布作业</button>
+                        </div>
+                        <div class="planner">
+                            <button id="all-dates" onclick="pickDate('')">全部日期</button>
+                            <select id="agenda-course" aria-label="筛选课程" onchange="drawAgenda()"><option value="">全部课程</option></select>
+                            <button aria-label="前七天" id="prev-week" onclick="moveWeek(-1)"><i class="bi bi-chevron-left"></i></button>
+                            <button id="week-range" onclick="moveWeek(0)" title="回到本周"></button>
+                            <button aria-label="后七天" onclick="moveWeek(1)"><i class="bi bi-chevron-right"></i></button>
+                        </div>
+                        <div id="week" aria-label="选择作业截止日"></div>
+                        <div id="teacher-due" aria-live="polite"></div>
+                    </main>
+                    <aside>
+                        <h2>班级动态</h2>
+                        <button class="inbox" onclick="showMsgModal()"><i class="bi bi-chat-left-text"></i> 沟通请求 <b id="requests">0</b><i class="bi bi-chevron-right"></i></button>
+                        <h3>成绩提醒</h3><small>得分低于满分的 60%</small>
+                        <div id="warning-list"></div>
+                        <button class="jump" onclick="openPanel('score')">查看成绩单 <i class="bi bi-arrow-right"></i></button>
+                    </aside>
+                </div>
+
+                <div id="t-panel-homework" class="d-none fade-in">
+                    <div class="info-card">
+                        <h5 class="fw-bold mb-3 border-start border-4 border-primary ps-2">发布新作业</h5>
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-3"><label class="form-label-sm fw-bold small text-muted">选择课程</label><select class="form-select" id="hw_course_select" onchange="document.getElementById('hw_course').value=this.value"><option value="" disabled selected>请选择...</option></select><input type="hidden" id="hw_course"></div>
+                            <div class="col-md-2"><label class="form-label-sm fw-bold small text-muted">布置日期</label><input type="date" class="form-control" id="hw_start_date"></div>
+                            <div class="col-md-2"><label class="form-label-sm fw-bold small text-muted">截止日期</label><input type="date" class="form-control" id="hw_due_date"></div>
+                            <div class="col-md-3"><label class="form-label-sm fw-bold small text-muted">作业内容</label><input type="text" class="form-control" id="hw_content" placeholder="输入作业详情..."></div>
+                            <div class="col-md-2"><button class="btn btn-primary w-100" onclick="postHomework()">发布</button></div>
+                        </div>
+                    </div>
+                    <div class="info-card">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold m-0">作业列表</h5>
+                            <div class="d-flex gap-2">
+                                <select class="form-select form-select-sm" style="width:200px" id="hw_filter_course" onchange="loadHomeworkList()"><option value="">全部课程</option></select>
+                                <button class="btn btn-sm btn-outline-primary" onclick="exportData('homework')"><i class="bi bi-download"></i> 导出报表</button>
+                            </div>
+                        </div>
+                        <table class="table table-hover" id="homeworkTable"><thead class="table-light"><tr><th>ID</th><th>课程</th><th>内容</th><th>起止日期</th><th>操作</th></tr></thead><tbody id="homeworkList"></tbody></table>
+                    </div>
+                </div>
+
+                <div id="t-panel-score" class="d-none fade-in">
+                    <div class="info-card">
+                        <h5 class="fw-bold mb-3 border-start border-4 border-primary ps-2">录入成绩</h5>
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-2">
+                                <label class="form-label-sm fw-bold small text-muted">1. 课程</label>
+                                <select class="form-select" id="score_course_select" onchange="loadStudents(this);document.getElementById('score_course').value=this.value">
+                                    <option value="" disabled selected>请选择...</option>
+                                </select>
+                                <input type="hidden" id="score_course">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label-sm fw-bold small text-muted">2. 学生</label>
+                                <select class="form-select" id="score_student_select" onchange="document.getElementById('score_student').value=this.value">
+                                    <option value="" disabled selected>请先选课程...</option>
+                                </select>
+                                <input type="hidden" id="score_student">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label-sm fw-bold small text-muted">3. 考试名称 (自动匹配满分)</label>
+                                <input class="form-control" list="exam_options" id="score_exam" placeholder="输入或选择考试...">
+                                <datalist id="exam_options"></datalist>
+                            </div>
+                            <div class="col-md-1">
+                                <label class="form-label-sm fw-bold small text-muted">满分</label>
+                                <input type="number" class="form-control" id="score_full" list="full_score_list" value="100">
+                                <datalist id="full_score_list">
+                                    <option value="100"></option>
+                                    <option value="120"></option>
+                                    <option value="150"></option>
+                                </datalist>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label-sm fw-bold small text-muted">得分</label>
+                                <input type="number" class="form-control" id="score_val" placeholder="实际得分">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label-sm fw-bold small text-muted">考试日期</label>
+                                <input type="date" class="form-control" id="score_date">
+                            </div>
+                            <div class="col-md-12 mt-3 text-end">
+                                <button class="btn btn-warning text-white px-4" onclick="postScore()">录入成绩</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-7">
+                            <div class="info-card">
+                                <div class="d-flex justify-content-between mb-3 align-items-center">
+                                    <h5 class="m-0">成绩单</h5>
+                                    <div class="d-flex gap-2">
+                                        <select id="score_filter_course" class="form-select form-select-sm" style="width:200px" onchange="loadClassScores()"><option value="" disabled selected>选班级...</option></select>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="exportData('score')"><i class="bi bi-download"></i> 导出</button>
+                                    </div>
+                                </div>
+                                <div style="height:245px;overflow-y:auto"><table class="table table-sm table-hover"><thead><tr><th>日期</th><th>考试</th><th>姓名</th><th>分数/满分</th><th>操作</th></tr></thead><tbody id="scoreList"></tbody></table></div>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="info-card">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="fw-bold m-0">班级成绩分布</h6>
+                                    <select id="chart_exam_filter" class="form-select form-select-sm" style="width:120px" onchange="updateScoreChart()"></select>
+                                </div>
+                                <div class="btn-group btn-group-sm mb-2 w-100" role="group">
+                                    <input type="radio" class="btn-check" name="t_score_type" id="t_raw" autocomplete="off" onchange="updateScoreChart()">
+                                    <label class="btn btn-outline-secondary" for="t_raw">原始分</label>
+                                    <input type="radio" class="btn-check" name="t_score_type" id="t_scaled" autocomplete="off" checked onchange="updateScoreChart()">
+                                    <label class="btn btn-outline-secondary" for="t_scaled">折合分</label>
+                                </div>
+                                <div style="height:220px"><canvas id="scoreDistChart"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="t-panel-attendance" class="d-none fade-in">
+                    <div class="info-card">
+                        <h5 class="fw-bold mb-3 border-start border-4 border-primary ps-2">录入考勤</h5>
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4"><label class="form-label-sm fw-bold small text-muted">1. 选择课程</label><select class="form-select" id="att_course_select" onchange="loadStudents(this);document.getElementById('att_course').value=this.value"><option value="" disabled selected>请选择...</option></select><input type="hidden" id="att_course"></div>
+                            <div class="col-md-4"><label class="form-label-sm fw-bold small text-muted">2. 选择学生</label><select class="form-select" id="att_student_select" onchange="document.getElementById('att_student').value=this.value"><option value="" disabled selected>请先选课程...</option></select><input type="hidden" id="att_student"></div>
+                            <div class="col-md-2"><label class="form-label-sm fw-bold small text-muted">状态</label><select class="form-select" id="att_status"><option>出勤</option><option>缺勤</option><option>迟到</option><option>请假</option></select></div>
+                            <div class="col-md-2"><button class="btn btn-success w-100" onclick="postAttendance()">提交</button></div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="info-card h-100">
+                                <div class="d-flex justify-content-between mb-3 align-items-center"><h5 class="m-0 text-dark fw-bold">考勤记录</h5><div class="d-flex gap-2"><select id="att_filter_course" class="form-select form-select-sm" style="width:200px" onchange="loadClassAttendance()"><option value="" disabled selected>选班级...</option></select><button class="btn btn-sm btn-outline-primary" onclick="exportData('attendance')"><i class="bi bi-download"></i> 导出</button></div></div>
+                                <div style="height:245px;overflow-y:auto"><table class="table table-sm table-hover"><thead><tr><th>日期</th><th>姓名</th><th>状态</th><th>操作</th></tr></thead><tbody id="attList"></tbody></table></div>
+                            </div>
+                        </div>
+                        <div class="col-md-4"><div class="info-card"><div style="height:350px"><canvas id="attChart"></canvas></div></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="parent-dashboard" class="d-none container py-4">
+        <header class="family-head">
+            <strong><i class="bi bi-book-half"></i> 知行家校</strong>
+            <div><span id="p-name"></span>
+                <button onclick="openChangePwdModal()">修改密码</button>
+                <button onclick="logout()">退出登录</button>
+            </div>
+        </header>
+        <div class="edition">
+            <h1><span id="p-student-name"></span>的学习周报</h1>
+            <small><span id="report-week"></span>　·　<span id="p-student-info"></span></small>
+            <button id="print-report" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> 打印周报</button>
+        </div>
+        <section id="focus-task" hidden>
+            <div><strong id="task-deadline"></strong><h2 id="task-course"></h2><p id="task-content"></p></div>
+            <a hidden id="task-photo" href="https://www.pexels.com/photo/close-up-of-a-compass-on-a-paper-with-graphs-8472938/" target="_blank" rel="noopener" title="摄影 MART PRODUCTION / Pexels"><img src="./geometry.jpg" alt="图纸上的圆规和直尺"></a>
+        </section>
+        <section class="brief">
+            <div class="book-line"><h2>接下来要交的作业</h2><button onclick="showPDetail('hw')">查看全部</button></div>
+            <div id="parent-due"></div>
+        </section>
+        <section class="brief">
+            <div class="book-line"><h2>单元成绩</h2><select id="p_score_filter" aria-label="选择学科" onchange="renderParentChart()"></select>
+            <label><input type="checkbox" id="p_scaled" checked onchange="renderParentChart()"> 百分制</label></div>
+            <p id="progress-note"></p>
+            <div id="plot"></div>
+            <div id="report-legend"></div>
+            <small>蓝条为个人成绩，黑线为同场班级均分。每条的总长度代表该场满分。</small>
+        </section>
+        <div class="family-metrics">
+            <button onclick="showPDetail('att')"><i class="bi bi-calendar-check"></i>出勤率<b id="p-card-att">—</b></button>
+            <button onclick="showPDetail('hw')"><i class="bi bi-journal-text"></i>作业<b id="p-card-hw">—</b></button>
+            <button onclick="showPDetail('score')"><i class="bi bi-graph-up"></i>最近成绩<b id="p-card-score">—</b></button>
+            <button onclick="showPDetail('comp')"><i class="bi bi-pie-chart"></i>综合评价<b id="p-card-comp">—</b></button>
+        </div>
+        <div class="info-card d-flex justify-content-between align-items-center">
+            <div class="ps-2">
+                <h5 class="fw-bold m-0 text-primary"><i class="bi bi-chat-dots-fill me-2"></i>家校沟通</h5>
+                <small class="text-muted">向班主任发起沟通请求，查看已读状态</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-secondary rounded-pill px-4" onclick="showParentMsgHistory()">查看记录</button>
+                <button class="btn btn-primary rounded-pill px-4" onclick="pSendMsg()">请求沟通</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="pwdModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold">修改密码</h5>
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">旧密码</label>
+                        <input type="password" class="form-control" id="old_pwd">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">新密码（至少 8 位）</label>
+                        <input type="password" class="form-control" id="new_pwd">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">确认新密码</label>
+                        <input type="password" class="form-control" id="confirm_pwd">
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button class="btn btn-primary w-100 rounded-3" onclick="submitChangePwd()">确认修改</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="commonModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content border-0 shadow"><div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="m-title">详情</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body p-4" id="m-body"></div></div></div></div>
+    <div class="modal fade" id="editModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header border-0"><h5 class="modal-title fw-bold">修改信息</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="edit_id"><input type="hidden" id="edit_type"><div class="mb-3" id="edit_field_1_wrap"><label class="form-label fw-bold small text-muted">内容/分数/状态</label><input type="text" class="form-control" id="edit_val_1"></div><div class="mb-3 d-none" id="edit_field_2_wrap"><label class="form-label fw-bold small text-muted">日期设置</label><input type="date" class="form-control" id="edit_val_2"></div></div><div class="modal-footer border-0"><button class="btn btn-primary w-100 rounded-3" onclick="submitEdit()">保存修改</button></div></div></div></div>
+
+    <script src="./vendor/bootstrap.bundle.min.js"></script>
+
+    <script src="./i18n.js"></script>
+    <script src="./book.js"></script>
+    <script src="./school.js"></script>
+</body>
+</html>

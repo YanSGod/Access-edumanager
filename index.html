@@ -4,17 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="./campus.svg">
-    <title>知行家校 · 家校管理系统在线演示 | YanSGod</title>
-<meta name="description" content="试用教师成绩簿、班级考勤和家长学习周报。知行家校是基于 Flask 和 SQLite 的家校协同应用。演示使用虚构数据，支持中英文切换。">
-<meta name="author" content="YanSGod">
-<link rel="canonical" href="https://yansgod.github.io/Access-edumanager/">
-<meta property="og:type" content="website">
-<meta property="og:title" content="知行家校 · 家校管理系统在线演示 | YanSGod">
-<meta property="og:description" content="试用教师成绩簿、班级考勤和家长学习周报。知行家校是基于 Flask 和 SQLite 的家校协同应用。演示使用虚构数据，支持中英文切换。">
-<meta property="og:url" content="https://yansgod.github.io/Access-edumanager/">
-<meta property="og:image" content="https://raw.githubusercontent.com/YanSGod/Access-edumanager/main/docs/images/grades.png">
-<meta name="twitter:card" content="summary_large_image">
-
+    <title>知行家校 · 家校管理系统在线演示与成绩录入 | YanSGod</title>
+    <meta name="description" content="在电子成绩簿新建考试、粘贴分数、核对班级均分，再切换到家长端打印学习周报。基于 Flask 和 SQLite，使用虚构数据，无需注册。">
+    <meta name="author" content="YanSGod">
+    <link rel="canonical" href="https://yansgod.github.io/Access-edumanager/">
+    <link rel="alternate" hreflang="zh-CN" href="https://yansgod.github.io/Access-edumanager/">
+    <link rel="alternate" hreflang="en" href="https://yansgod.github.io/Access-edumanager/en.html">
+    <link rel="alternate" hreflang="x-default" href="https://yansgod.github.io/Access-edumanager/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="知行家校 · 家校管理系统在线演示与成绩录入 | YanSGod">
+    <meta property="og:description" content="在电子成绩簿新建考试、粘贴分数、核对班级均分，再切换到家长端打印学习周报。基于 Flask 和 SQLite，使用虚构数据，无需注册。">
+    <meta property="og:url" content="https://yansgod.github.io/Access-edumanager/">
+    <meta property="og:image" content="https://raw.githubusercontent.com/YanSGod/Access-edumanager/main/docs/images/grades.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"name": "知行家校 · Zhixing", "description": "在电子成绩簿新建考试、粘贴分数、核对班级均分，再切换到家长端打印学习周报。基于 Flask 和 SQLite，使用虚构数据，无需注册。", "url": "https://yansgod.github.io/Access-edumanager/", "applicationCategory": "EducationalApplication", "operatingSystem": "Windows, macOS, Linux", "inLanguage": ["zh-CN", "en"], "codeRepository": "https://github.com/YanSGod/Access-edumanager", "image": "https://raw.githubusercontent.com/YanSGod/Access-edumanager/main/docs/images/grades.png", "author": {"@type": "Person", "name": "YanSGod", "url": "https://github.com/YanSGod"}, "@context": "https://schema.org", "@type": ["WebApplication", "SoftwareSourceCode"]}</script>
     <link href="./vendor/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="./vendor/bootstrap-icons.min.css">
     <script src="./vendor/chart.umd.js"></script>
@@ -36,8 +39,7 @@
         </div>
     </div>
 
-    
-<div id="loginSection" hidden>
+    <div id="loginSection" hidden>
 <input id="userID"><input id="role"><input id="password" value="demo">
 </div>
 <div id="teacher-dashboard" class="container-fluid d-none">
@@ -71,17 +73,43 @@
                     <div class="book-line">
                         <h1>成绩簿</h1>
                         <select id="book-course" aria-label="成绩簿课程"></select>
+                        <button id="new-exam" disabled><i class="bi bi-plus-lg" aria-hidden="true"></i> 新建考试</button>
                         <button id="publish" class="btn btn-primary" disabled>保存成绩</button>
                     </div>
+                    <dialog id="exam-dialog" aria-labelledby="exam-heading">
+                        <form id="exam-form">
+                            <h2 id="exam-heading">新建考试</h2>
+                            <label>考试名称<input id="exam-title" required maxlength="80" autofocus autocomplete="off"></label>
+                            <div>
+                                <label>考试日期<input type="date" id="exam-day" required></label>
+                                <label>满分<input type="number" step="any" id="exam-max" min="0" required value="100"></label>
+                            </div>
+                            <p id="exam-info" role="status">首次保存成绩时才会创建考试。</p>
+                            <footer><button type="button" id="cancel-exam">取消</button>
+                                <button type="submit" class="btn btn-primary">开始录入</button></footer>
+                        </form>
+                    </dialog>
                     <div class="book-line controls">
                         <label>正在录入　<select id="book-exam"></select></label>
                         <button id="skip">下一处漏填</button><button id="undo">撤销</button>
                         <button id="restore">还原本列</button>
                     </div>
-                    <div id="feedback" role="status"></div>
+                    <div id="book-summary" hidden>
+                        <div><span>已录入</span><b id="book-count"></b><progress id="book-progress" aria-label="录入进度"></progress></div>
+                        <div><span>待录入</span><b id="book-missing"></b></div>
+                        <div><span>班级均分</span><b id="book-average"></b></div>
+                        <div><span>低于满分的 60%</span><b id="book-low"></b></div>
+                    </div>
+                    <div class="book-line book-status">
+                        <div id="feedback" role="status"></div>
+                        <label class="book-find"><i class="bi bi-search" aria-hidden="true"></i>
+                            <input id="book-find" type="search" aria-label="查找姓名或学号" placeholder="查找姓名或学号" autocomplete="off">
+                        </label>
+                    </div>
                     <div class="sheet"><table><thead id="heads"></thead><tbody id="grades"></tbody></table></div>
+                    <p id="book-empty" hidden>没有匹配的学生</p>
                     <footer class="book-line"><span>Enter 下一位　 Shift + Enter 上一位　 支持粘贴一列</span>
-                    <button onclick="openPanel('score')">新建考试、修改记录与导出 →</button></footer>
+                    <button onclick="openPanel('score')">修改记录与导出 →</button></footer>
                 </div>
                 <div id="t-panel-home" class="d-none">
                     <main>
@@ -242,6 +270,7 @@
         <div class="edition">
             <h1><span id="p-student-name"></span>的学习周报</h1>
             <small><span id="report-week"></span>　·　<span id="p-student-info"></span></small>
+            <button id="print-report" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> 打印周报</button>
         </div>
         <section id="focus-task" hidden>
             <div><strong id="task-deadline"></strong><h2 id="task-course"></h2><p id="task-content"></p></div>
@@ -256,6 +285,7 @@
             <label><input type="checkbox" id="p_scaled" checked onchange="renderParentChart()"> 百分制</label></div>
             <p id="progress-note"></p>
             <div id="plot"></div>
+            <div id="report-legend"></div>
             <small>蓝条为个人成绩，黑线为同场班级均分。每条的总长度代表该场满分。</small>
         </section>
         <div class="family-metrics">
@@ -310,12 +340,6 @@
     <script src="./vendor/bootstrap.bundle.min.js"></script>
 
     <script src="./i18n.js"></script>
-    <script>
-    if (document.documentElement.lang.startsWith('en')) {
-      document.title = 'Zhixing · School gradebook and parent portal demo | YanSGod';
-      document.querySelector('meta[name="description"]').content = 'Explore grades, attendance and weekly reports as a teacher or parent. This Flask and SQLite school management demo uses sample data.';
-    }
-    </script>
     <script src="./book.js"></script>
     <script src="./school.js"></script>
 </body>

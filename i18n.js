@@ -1,5 +1,5 @@
 const english = (() => {
-    let lang = new URL(location.href).searchParams.get('lang');
+    let lang = new URL(location.href).searchParams.get('lang') || document.documentElement.dataset.lang;
     try { lang ||= localStorage.getItem('zhixing.lang'); } catch {}
     return lang === 'en' || (lang !== 'zh' && !navigator.language.startsWith('zh'));
 })();
@@ -34,7 +34,26 @@ const words = {
     "撤销": "Undo",
     "还原本列": "Reset column",
     "Enter 下一位　 Shift + Enter 上一位　 支持粘贴一列": "Enter moves down · Shift + Enter moves up · Paste a column",
-    "新建考试、修改记录与导出 →": "Add assessments, edit grades or export →",
+    "修改记录与导出 →": "Edit grades or export →",
+    "新建考试": "New assessment",
+    "考试名称": "Assessment name",
+    "首次保存成绩时才会创建考试。": "The assessment is created when you save the first grades.",
+    "开始录入": "Start grading",
+    "取消": "Cancel",
+    "已录入": "Graded",
+    "录入进度": "Grading progress",
+    "班级均分": "Class average",
+    "低于满分的 60%": "Below 60%",
+    "查找姓名或学号": "Find by name or ID",
+    "没有匹配的学生": "No students found",
+    "打印周报": "Print report",
+    "请先清空搜索，再粘贴整列分数。": "Clear the search before pasting multiple grades.",
+    "考试名称请控制在 80 字以内，满分须大于零": "Use a title of up to 80 characters and a positive maximum.",
+    "当天已有同名考试，请在成绩簿选择该场考试": "That assessment already exists on this date. Select it in the gradebook.",
+    "请核对原分数": "Check the original score.",
+    "考试已变更，请重新加载后核对。本次未保存": "The assessment changed. Reload and check it. Nothing saved.",
+    "本班还没有学生": "No students in this class",
+    "新考试": "Draft",
     "作业日程": "Homework calendar",
     "发布作业": "Assign homework",
     "全部日期": "All dates",
@@ -129,7 +148,7 @@ const words = {
     "本列已全部录入": "All scores entered",
     "暂无授课班级": "No classes assigned",
     "正在读取成绩…": "Loading grades…",
-    "暂无考试，请在“成绩管理”录入首条成绩。": "Enter a grade in Assessments to start.",
+    "点击“新建考试”，开始录入第一列成绩。": "Choose New assessment to start your first column.",
     "无法读取成绩，请重新打开成绩簿。": "Could not load grades. Reopen the gradebook.",
     "请核对": "Check",
     "已修改": "Edited",
@@ -247,6 +266,7 @@ for (const host of document.querySelectorAll(demoMode ? '.demo-ribbon' : '.login
         if (!book.canLeave()) return;
         const url = new URL(location.href);
         const next = english ? 'zh' : 'en';
+        if (demoMode) url.pathname = url.pathname.replace(/(en|index)\.html$/, '') + (next === 'en'?'en.html':'');
         url.searchParams.set('lang', next);
         try {
             localStorage.setItem('zhixing.lang',next);
