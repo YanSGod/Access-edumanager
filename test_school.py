@@ -125,6 +125,28 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/gradebook?courseID=1').status_code, 403)
         self.assertEqual(self.client.post('/api/gradebook', json={}).status_code, 403)
 
+    def test_new_exam_and_column_are_one_transaction(self):
+        self.login()
+        payload = dict(courseID='1', examName='小测', examDate='2030-04-12', fullScore=20,
+                       changes=[dict(student='1', points=0, before=None),
+                                dict(student='2', points=18.5, before=None)])
+        def submit(**overrides):
+            return self.client.post('/api/gradebook', json={**payload, **overrides})
+        for bad in [dict(changes=[]), dict(fullScore=0), dict(fullScore=18),
+                    dict(examName=' '), dict(examName='a'*81), dict(examDate='2026-02-30'),
+                    dict(changes=payload['changes']*2), dict(changes=[{'student':'1','points':5,'before':False}])]:
+            self.assertEqual(submit(**bad).status_code, 400)
+            self.assertEqual(len(self.client.get('/api/course/exams?courseID=1').json), 3)
+        created = submit()
+        self.assertEqual(created.status_code, 200)
+        self.assertEqual(submit(changes=[dict(student='3', points=10, before=None)]).status_code,409)
+        self.assertEqual(submit(examID=created.json['examID'], changes=[
+            dict(student='1', points=9, before=False)]).status_code,400)
+        self.login('parent')
+        mark = self.client.get('/api/parent/dashboard').json['scores'][0]
+        self.assertEqual((mark['exam'], mark['score'], mark['class_avg'], mark['full']), ('小测',0,9.25,20))
+        self.assertEqual(submit().status_code,403)
+
     def test_gradebook_rollback(self):
         self.login()
         def latest():
@@ -137,3 +159,17 @@ class SchoolTests(unittest.TestCase):
                 dict(student=student,points=points,before=previous)]))
             self.assertEqual(result.status_code,status)
             self.assertEqual(latest(),before)
+
+    def test_replaced_exam_cannot_receive_stale_edits(self):
+        self.login()
+        record = self.client.get('/api/gradebook?courseID=1').json['records'][-1]
+        payload = dict(courseID='1', examID=record['exam_id'],
+                       expectedExam={k:record[k] for k in ('title','day','maximum')},
+                       changes=[dict(student='3',points=82,before=None)])
+        db = connect(self.path)
+        db.execute("UPDATE exams SET title='另一场考试' WHERE id=?", (record['exam_id'],))
+        db.commit()
+        db.close()
+        self.assertEqual(self.client.post('/api/gradebook',json=payload).status_code,409)
+        payload['expectedExam']['title'] = '另一场考试'
+        self.assertEqual(self.client.post('/api/gradebook',json=payload).status_code,200)

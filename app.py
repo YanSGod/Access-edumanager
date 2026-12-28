@@ -180,27 +180,46 @@ def gradebook():
 def save_gradebook():
     # authorize() holds a write transaction until commit or teardown.
     cid = field('courseID')
-    eid = field('examID')
-    assessment = one('SELECT maximum FROM exams WHERE id=? AND course=?', eid, cid)
     changes = g.data.get('changes')
     if not isinstance(changes, list) or not changes:
         abort(400, '没有要保存的分数')
-    seen = set()
+    if 'examID' in g.data:
+        assessment = one('SELECT id,title,day,maximum FROM exams WHERE id=? AND course=?', field('examID'), cid)
+        eid, maximum = assessment['id'], assessment['maximum']
+        # SQLite may reuse an ID after the last grade of an exam is deleted.
+        if 'expectedExam' in g.data and g.data['expectedExam'] != {
+                k: assessment[k] for k in ('title','day','maximum')}:
+            abort(409, '考试已变更，请重新加载后核对。本次未保存')
+    else:
+        title, when, maximum = field('examName'), day('examDate'), number('fullScore')
+        if len(title) > 80 or maximum <= 0:
+            abort(400, '考试名称请控制在 80 字以内，满分须大于零')
+        if query('SELECT 1 FROM exams WHERE course=? AND title=? AND day=?', cid, title, when).fetchone():
+            abort(409, '当天已有同名考试，请在成绩簿选择该场考试')
+        eid = exam(g.db, cid, title, when, maximum)
+
+    # Read the whole column once, including students without a score.
+    current = dict(query("""SELECT s.id,r.points FROM students s JOIN courses c USING(class_id)
+                           LEFT JOIN scores r ON r.student=s.id AND r.exam=?
+                           WHERE c.id=? AND c.teacher=?""", eid, cid, g.uid))
+    batch = {}
     for change in changes:
         if not isinstance(change, dict) or 'before' not in change:
             abort(400)
         sid, points = change.get('student'), change.get('points')
-        if type(sid) is not str or sid in seen or not enrolled(g.db, sid, cid):
+        if type(sid) is not str or sid in batch or sid not in current:
             abort(400, '请核对学生和课程')
-        if type(points) not in (float, int) or not 0 <= points <= assessment['maximum']:
+        if type(points) not in (float, int) or not 0 <= points <= maximum:
             abort(400, '分数超出范围，本次未保存')
-        seen.add(sid)
-        current = query('SELECT points FROM scores WHERE exam=? AND student=?', eid, sid).fetchone()
-        if (current[0] if current else None) != change['before']:
+        if change['before'] is not None and type(change['before']) not in (float, int):
+            abort(400, '请核对原分数')
+        if current[sid] != change['before']:
             abort(409, '成绩已发生变化，请重新加载后核对。本次未保存')
-        query("""INSERT INTO scores(exam,student,points) VALUES(?,?,?)
-                 ON CONFLICT(exam,student) DO UPDATE SET points=excluded.points""", eid, sid, points)
-    return success(f'已保存 {len(seen)} 条成绩')
+        batch[sid] = points
+    g.db.executemany("""INSERT INTO scores(exam,student,points) VALUES(?,?,?)
+                       ON CONFLICT(exam,student) DO UPDATE SET points=excluded.points""",
+                     ((eid, sid, points) for sid, points in batch.items()))
+    return {**success(f'已保存 {len(batch)} 条成绩'), 'examID': eid}
 
 
 @app.get('/api/teacher/dashboard_stats')

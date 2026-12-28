@@ -69,6 +69,44 @@ with TemporaryDirectory() as tmp, sync_playwright() as engine:
     page.locator('.sidebar .language').click()
     page.locator('#mark-0').wait_for()
     assert page.locator('#mark-0').input_value() == '95'
+    assert page.locator('#book-count').inner_text() == '9 / 10'
+    page.locator('#new-exam').click()
+    page.locator('#exam-title').fill('随堂练习')
+    page.locator('#exam-max').fill('20')
+    page.locator('#exam-form button[type=submit]').click()
+    assert page.locator('#book-count').inner_text() == '0 / 10'
+    page.locator('#book-find').fill('a01')
+    assert page.locator('#grades tr:visible').count() == 1
+    def paste_scores():
+        page.locator('#mark-0').evaluate("""e => {
+            const data = new DataTransfer();
+            data.setData('text/plain','0\\n18.5\\n');
+            e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,cancelable:true}));
+        }""")
+    paste_scores()
+    assert page.locator('#mark-1').input_value() == ''
+    page.locator('#book-find').clear()
+    paste_scores()
+    assert page.locator('#book-average').inner_text() == '9.25'
+    assert page.locator('#book-low').inner_text() == '1'
+    page.locator('#publish').click()
+    page.get_by_text('已保存 2 条成绩').wait_for()
+    page.locator('#new-exam').click()
+    page.locator('#exam-title').fill('随堂练习')
+    page.locator('#exam-form button[type=submit]').click()
+    assert '同名考试' in page.locator('#exam-info').inner_text()
+    page.locator('#cancel-exam').click()
+    page.locator('.sidebar').get_by_text('退出系统').click()
+    login('parent','家长')
+    page.locator('#plot b').first.wait_for()
+    page.locator('#p_scaled').uncheck()
+    assert page.locator('#plot b').last.inner_text() == '0'
+    assert '9.3' in page.locator('.result-numbers small').last.inner_text()
+    page.emulate_media(media='print')
+    assert page.locator('#print-report').is_hidden()
+    assert '原始分' in page.locator('#report-legend').inner_text()
+    page.evaluate('parentScoreData=[]; renderParentChart()')
+    assert page.locator('#report-legend').inner_text() == ''
     assert not errors,errors
     browser.close()
     server.shutdown()

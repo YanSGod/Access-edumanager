@@ -29,22 +29,35 @@ if (english) {
         typeof v === 'string' && Object.hasOwn(examples,v) ? examples[v] : v));
 }
 
-// Only fictional demo scores are kept for the lifetime of this tab.
-const previewKey = 'zhixing-2.1-' + generatedOn;
+// Roll sample dates forward once, before adding visitor-entered assessments.
+const offset = Date.parse(today()) - Date.parse(generatedOn);
+Object.assign(sample, JSON.parse(JSON.stringify(sample), (_, value) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    return new Date(Date.parse(value)+offset).toISOString().slice(0,10);
+}));
+const previewKey = 'zhixing-2.3-' + generatedOn;
 function applyMarks(changes) {
     const records = sample.gradebook.records;
-    for (const {examID,student,points} of changes) {
+    for (const {examID,student,points,assessment} of changes) {
         const group = records.filter(r => r.exam_id === examID);
         const record = group.find(r => r.student === student);
         if (record) record.points = points;
-        else if (group.length) records.push({...group[0], student, points});
+        else records.push({...(group[0] || assessment), exam_id:examID, student, points});
     }
     const family = sample['parent/dashboard'];
-    for (const mark of family.scores) {
-        const group = records.filter(r => r.title === mark.exam && r.day === mark.date);
-        mark.score = group.find(r => r.student === '1').points;
-        mark.class_avg = group.reduce((total,r) => total+r.points,0)/group.length;
+    records.sort((a,b)=>a.day.localeCompare(b.day) || a.exam_id-b.exam_id);
+    const groups = new Map();
+    for (const r of records) {
+        if (!groups.has(r.exam_id)) groups.set(r.exam_id, []);
+        groups.get(r.exam_id).push(r);
     }
+    sample['course/exams'] = [...groups.values()].reverse().map(([r])=>({name:r.title,full:r.maximum,day:r.day}));
+    family.scores = records.filter(r=>r.student==='1').reverse().map(r => {
+        const group = groups.get(r.exam_id);
+        const mean = group.reduce((total,student)=>total+student.points,0)/group.length;
+        return {exam:r.title,date:r.day,score:r.points,full:r.maximum,course_id:'1',
+                course_name:sample['teacher/courses'][0].name,class_avg:+mean.toFixed(2)};
+    });
     family.stats.last_score = family.scores[0].score;
     const mean = family.scores.reduce((sum,r)=>sum+r.score/r.full*100,0)/family.scores.length;
     const total = Math.round(mean*.7+30);
@@ -53,12 +66,13 @@ function applyMarks(changes) {
     sample['course/scores'] = records.map((r,i) => ({
         id:i+1, name:sample.gradebook.roster.find(s=>s.id===r.student).name,
         exam:r.title, score:r.points, date:r.day, full:r.maximum
-    })).sort((a,b)=>b.date.localeCompare(a.date));
+    })).reverse();
     sample['teacher/dashboard_stats'].warnings = sample['course/scores']
         .filter(r=>r.score < r.full*.6).map(r=>({student:r.name,course:english?'Math':'数学',exam:r.exam,score:r.score+'/'+r.full}));
 }
 let demoMarks = [];
 try { demoMarks = JSON.parse(sessionStorage.getItem(previewKey) || '[]'); } catch {}
+if (!Array.isArray(demoMarks)) demoMarks = [];
 applyMarks(demoMarks);
 
 function preview(user, role) {
@@ -73,22 +87,21 @@ async function demoFetch(url, options = {}) {
     if (key === 'login') return Response.json(sample[JSON.parse(options.body).userID]);
     if (key === 'logout') return Response.json({});
     if (key === 'gradebook' && options.method === 'POST') {
-        const {examID,changes} = JSON.parse(options.body);
+        const {examID:existing,changes,examName,examDate,fullScore} = JSON.parse(options.body);
+        const examID = existing ?? Math.max(0,...sample.gradebook.records.map(r=>r.exam_id))+1;
+        const original = sample.gradebook.records.find(r=>r.exam_id===examID);
+        const assessment = {title:original?.title ?? examName,day:original?.day ?? examDate,
+                            maximum:original?.maximum ?? fullScore};
         const next = demoMarks.filter(r => r.examID !== examID || !changes.some(c=>c.student===r.student));
-        next.push(...changes.map(r=>({...r,examID})));
+        next.push(...changes.map(r=>({...r,examID,assessment})));
         try { sessionStorage.setItem(previewKey, JSON.stringify(next)); }
         catch { return Response.json({message:'浏览器禁止临时保存'}, {status:403}); }
         demoMarks = next;
         applyMarks(next);
-        return Response.json({status:'success',message:'已在本标签页保存，切换家长端查看小禾的成绩'});
+        return Response.json({status:'success',examID,message:'已在本标签页保存，切换家长端查看小禾的成绩'});
     }
     if (options.method === 'POST') {
         return Response.json({status:'error',message:'演示为只读，请下载完整应用进行修改。'}, {status:403});
     }
-    const offset = Date.parse(today()) - Date.parse(generatedOn);
-    const data = JSON.parse(JSON.stringify(sample[key]), (_, value) => {
-        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-        return new Date(Date.parse(value)+offset).toISOString().slice(0,10);
-    });
-    return Response.json(data);
+    return Response.json(sample[key]);
 }

@@ -246,14 +246,15 @@ function renderParentChart() {
     const filterVal = document.getElementById('p_score_filter').value;
     const useScaled = document.getElementById('p_scaled').checked;
     if(!parentScoreData.length || !filterVal) {
+        el('plot').replaceChildren();
+        el('report-legend').textContent = '';
         document.getElementById('progress-note').textContent = tr('暂时还没有成绩记录');
         return;
     }
+    const subject = el('p_score_filter').selectedOptions[0].textContent;
+    el('report-legend').textContent = subject+' · '+tr(useScaled ? '百分制' : '原始分');
 
-    // 这样 Chart.js 的 fill 渲染就不会因为倒序而出错（消除白线）
-    let dataToShow = [...parentScoreData].filter(s => s.course_id == filterVal).reverse();
-
-    const labels = dataToShow.map(s => `${s.date.substring(5)} ${s.exam}`);
+    const dataToShow = parentScoreData.filter(s => s.course_id === filterVal).reverse();
 
     // 学生成绩
     const studentData = dataToShow.map(s => {

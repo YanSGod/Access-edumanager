@@ -2,11 +2,13 @@
 
 # Zhixing · Home and School
 
-[中文](README.md) · [Live demo](https://yansgod.github.io/Access-edumanager/?lang=en) · [Windows x64 ZIP](https://github.com/YanSGod/Access-edumanager/releases/download/v2.2.0/Zhixing-Windows-x64.zip)
+[中文](README.md) · [Live demo](https://yansgod.github.io/Access-edumanager/en.html) · [Windows x64 ZIP](https://github.com/YanSGod/Access-edumanager/releases/latest/download/Zhixing-Windows-x64.zip)
 
 Zhixing is a bilingual gradebook for teachers and families. A teacher enters a class list of scores. Each family sees one student’s results alongside the class average, upcoming assignments and attendance.
 
-**Try it without an account.** In the [English demo](https://yansgod.github.io/Access-edumanager/?lang=en#teacher), change Xiaohe’s score, choose **Save in this tab**, then open **Parent**. The weekly report updates in the same tab. All records are fictional.
+**Try it without an account.** In the [English demo](https://yansgod.github.io/Access-edumanager/en.html#teacher), choose **New assessment** and set a maximum of 20. Give Xiaohe 16 and An’an 18. The class average should be 17. Choose **Save in this tab** and open **Parent**. Turn off **Percent** to see the raw scores, then choose **Print report**. All records are fictional.
+
+Find a student by name or ID. The summary always covers the whole class, including unsaved edits. Clear the search before pasting multiple grades. Blank cells leave existing scores unchanged, and zero counts toward the average. Your first save creates the assessment and records the grades together.
 
 ![Weekly report with individual scores and class averages](docs/images/parent-en.png)
 
@@ -22,6 +24,8 @@ Zhixing is a bilingual gradebook for teachers and families. A teacher enters a c
 The interface follows your browser language. Use **English** or **中文** to switch. The local database keeps its original content, including Chinese sample names, assignments and CSV headers. The web demo has English sample records.
 
 On Windows x64, extract the full release ZIP and start `Zhixing.exe`. Keep the console open while using the app. The browser opens automatically on a local port.
+
+Upgrading from 2.2? Stop the old app, extract 2.3 to a fresh folder and copy the old `instance` directory next to the new executable before starting it. The SQLite schema is unchanged.
 
 For a source install, use Python 3.10 or later. Run these commands in the repository root on macOS or Linux. For Windows, see the [PowerShell instructions](README.md#python).
 

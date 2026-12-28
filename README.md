@@ -2,17 +2,22 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-315ba6)](requirements.txt) [![Flask](https://img.shields.io/badge/Flask-3.1-243b68)](app.py) [![SQLite](https://img.shields.io/badge/SQLite-本地存储-436db3)](schema.sql) [![MIT](https://img.shields.io/badge/License-MIT-315ba6)](LICENSE)
 
-**[在线体验](https://yansgod.github.io/Access-edumanager/?lang=zh)** · **[下载 Windows 便携版](https://github.com/YanSGod/Access-edumanager/releases/download/v2.2.0/Zhixing-Windows-x64.zip)** · [版本说明](https://github.com/YanSGod/Access-edumanager/releases) · [English](README.en.md) · [英文演示](https://yansgod.github.io/Access-edumanager/?lang=en)
+**[在线体验](https://yansgod.github.io/Access-edumanager/?lang=zh)** · **[下载 Windows 便携版](https://github.com/YanSGod/Access-edumanager/releases/latest/download/Zhixing-Windows-x64.zip)** · [版本说明](https://github.com/YanSGod/Access-edumanager/releases) · [English](README.en.md) · [英文演示](https://yansgod.github.io/Access-edumanager/en.html)
 
-# 知行家校
+# 知行家校 · 教师成绩簿与家长学习周报
 
-知行家校是一款供教师和家长使用的 Web 应用。教师在班级里发布作业、记录考勤和成绩，家长登录后就能看到孩子的作业截止日期、每周出勤记录和各科成绩走势。
+知行家校是用 Python、Flask 和 SQLite 开发的家校管理系统。教师在班级里发布作业、记录考勤和成绩，家长登录后能看到孩子的作业截止日期、出勤记录和各科成绩走势，还可以打印学习周报。
 
 **试一试**　打开[在线成绩簿](https://yansgod.github.io/Access-edumanager/?lang=zh)，把小禾的分数从 92 改为 97，点击「保存到本次演示」，再切到「家长端」看周报的变化。演示只在当前标签页临时保存虚构成绩，其他写入操作请使用本地版。
 
-教师可按 Enter 连续录入，用 Shift + Enter 回到上一位，或从电子表格粘贴一列分数。粘贴时会跳过空白格，零分会保留。点「下一处漏填」检查遗漏，确认后一次保存整列修改。家长端会显示已保存的成绩。
+## 在成绩簿里录一场考试
 
-已有数据库可直接使用。新建考试时，先在「成绩管理」录入第一位学生的分数，再回到「成绩簿」继续录入。
+1. 选课程，点「新建考试」，填名称、日期和满分。首次保存成绩时才会创建考试。
+2. 按 Enter 录入下一位，Shift + Enter 回到上一位。也可以按学号顺序从表格粘贴一列分数。空白格会跳过，零分照常计入均分。
+3. 核对全班均分、低于满分 60% 的人数，点「下一处漏填」检查遗漏。按姓名或学号筛选时，统计仍显示全班数据。粘贴多行前请先清空搜索。
+4. 保存后切到[家长端](https://yansgod.github.io/Access-edumanager/?lang=zh#parent)，可以对比同场均分，点「打印周报」打印或另存为 PDF。
+
+如果其他人已改过同一条成绩，整批修改会暂停保存。请先记下本次改动，重新加载后核对。
 
 ![教师日程、成绩簿与家长学习周报](docs/images/tour.gif)
 
@@ -25,7 +30,7 @@
 
 [成绩管理大图](docs/images/grades.png)
 
-<img src="docs/images/mobile.png" width="300" alt="手机宽度下的家长工作台">
+<img src="docs/images/gradebook-mobile.png" width="300" alt="手机成绩录入"> <img src="docs/images/mobile.png" width="300" alt="手机宽度下的家长工作台">
 
 </details>
 
@@ -45,6 +50,8 @@
 ### Windows 便携版
 
 下载上方的 x64 压缩包，完整解压到可写目录，双击 `Zhixing.exe`。浏览器会自动打开，使用期间请保留控制台窗口。无需安装 Python。
+
+**从 2.2 升级到 2.3**　关闭旧程序，把新版解压到新目录。将旧程序旁的 `instance` 文件夹复制到新版程序旁，再启动新版。原 SQLite 表结构保持不变。
 
 | 身份 | 演示账号 | 演示密码 |
 | --- | --- | --- |

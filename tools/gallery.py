@@ -27,6 +27,10 @@ with sync_playwright() as engine:
         page.screenshot(path=images/(name+'.png'))
     page.get_by_label('林澄的成绩').focus()
     capture('grades','下一处漏填')
+    page.set_viewport_size(dict(width=390,height=844))
+    capture('gradebook-mobile','下一处漏填')
+    assert page.locator('.sheet').evaluate('el=>el.scrollWidth<=el.clientWidth')
+    page.set_viewport_size(dict(width=1280,height=900))
     page.get_by_role('button',name='日程').click()
     capture('teacher','测量教室窗户')
     page.locator('#week button').first.click()
@@ -76,6 +80,22 @@ with sync_playwright() as engine:
     page.locator('.language').click()
     page.get_by_text('小禾的学习周报').wait_for()
     assert page.locator('#plot b').last.inner_text() == '96'
+    page.goto(f'http://127.0.0.1:{server.server_port}/en.html')
+    page.get_by_role('button',name='New assessment').click()
+    page.locator('#exam-title').fill('Quiz A')
+    page.locator('#exam-max').fill('50')
+    page.locator('#exam-form button[type=submit]').click()
+    page.locator('#mark-0').fill('44')
+    page.locator('#mark-1').fill('0')
+    page.locator('#publish').click()
+    page.get_by_text('Saved in this tab',exact=False).wait_for()
+    page.get_by_role('link',name='Parent').click()
+    page.locator('#plot b').first.wait_for()
+    assert page.locator('#plot b').last.inner_text() == '88'
+    assert page.locator('.result-numbers small').last.inner_text() == 'Average 44'
+    page.locator('.language').click()
+    page.get_by_text('小禾的学习周报').wait_for()
+    assert page.locator('#plot b').last.inner_text() == '88'
     assert not errors,errors
     browser.close()
 server.shutdown()

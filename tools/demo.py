@@ -46,8 +46,7 @@ with TemporaryDirectory() as tmp:
 html = (root/'static/index.html').read_text(encoding='utf8')
 start = html.index('<div id="loginSection"')
 end = html.index('<div id="teacher-dashboard"', start)
-html = html[:start]+"""
-<div id="loginSection" hidden>
+html = html[:start]+"""<div id="loginSection" hidden>
 <input id="userID"><input id="role"><input id="password" value="demo">
 </div>
 """ + html[end:]
@@ -55,7 +54,52 @@ html = html.replace('/static/','./').replace('<body>',"""<body class="demo">
 <div class="demo-ribbon"><span>体验版 · 虚构数据</span>
 <a href="#teacher">教师端</a><a href="#parent">家长端</a>
 <a href="https://github.com/YanSGod/Access-edumanager" target="_blank" rel="noopener">GitHub ↗</a></div>""")
-(out/'index.html').write_text(html,encoding='utf8')
+base = 'https://yansgod.github.io/Access-edumanager/'
+repo = 'https://github.com/YanSGod/Access-edumanager'
+
+
+def page(lang, title, summary, image):
+    url = base if lang == 'zh' else base+'en.html'
+    data = dict(name='知行家校 · Zhixing', description=summary, url=url,
+                applicationCategory='EducationalApplication', operatingSystem='Windows, macOS, Linux',
+                inLanguage=['zh-CN','en'], codeRepository=repo, image=image,
+                author={'@type':'Person','name':'YanSGod','url':'https://github.com/YanSGod'})
+    data.update({'@context':'https://schema.org','@type':['WebApplication','SoftwareSourceCode']})
+    head = f"""<title>{title}</title>
+    <meta name="description" content="{summary}">
+    <meta name="author" content="YanSGod">
+    <link rel="canonical" href="{url}">
+    <link rel="alternate" hreflang="zh-CN" href="{base}">
+    <link rel="alternate" hreflang="en" href="{base}en.html">
+    <link rel="alternate" hreflang="x-default" href="{base}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{title}">
+    <meta property="og:description" content="{summary}">
+    <meta property="og:url" content="{url}">
+    <meta property="og:image" content="{image}">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{json.dumps(data, ensure_ascii=False)}</script>"""
+    result = html.replace('<title>知行 · 家校协同</title>', head)
+    if lang == 'en':
+        result = result.replace('<html lang="zh-CN">','<html lang="en" data-lang="en">')
+    return result
+
+
+images = 'https://raw.githubusercontent.com/YanSGod/Access-edumanager/main/docs/images/'
+for path, lang, title, summary, image in [
+    ('index.html','zh','知行家校 · 家校管理系统在线演示与成绩录入 | YanSGod',
+     '在电子成绩簿新建考试、粘贴分数、核对班级均分，再切换到家长端打印学习周报。基于 Flask 和 SQLite，使用虚构数据，无需注册。','grades.png'),
+    ('en.html','en','Zhixing · Gradebook and parent portal demo | YanSGod',
+     'Create an assessment, paste scores and print a family report. Try this open-source Flask and SQLite gradebook with sample students, homework and attendance.','grades-en.png')]:
+    (out/path).write_text(page(lang,title,summary,images+image), encoding='utf8')
+(out/'sitemap.xml').write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{base}</loc></url>
+  <url><loc>{base}en.html</loc></url>
+</urlset>
+''', encoding='utf8')
+for filename in ('LICENSE','indexnow.txt'):
+    shutil.copyfile(root/filename,out/filename)
 for file in ['i18n.js','school.css','campus.svg','workspace.css','geometry.jpg','book.css']:
     shutil.copy(root/'static'/file,out)
 shutil.copytree(root/'static/vendor',out/'vendor',dirs_exist_ok=True)

@@ -100,6 +100,70 @@ html:lang(en) .edition h1 { font-family:Georgia,serif; letter-spacing:-.02em; }
 .language { border:0; background:transparent; padding:6px 9px; color:inherit; font-size:13px; white-space:nowrap; }
 .language:hover,.language:focus-visible { text-decoration:underline; }
 .login-right .language { color:#2057a8; margin-top:10px; }
+#teacher-dashboard .col-md-10 { margin-inline:auto; }
+#new-exam,#print-report { background:#fff; color:#18488f; border:1px solid #c7d5e9; }
+#print-report { font-size:13px; padding:6px 10px; border-radius:5px; }
+#exam-dialog { width:min(420px,94vw); padding:24px; border:0; border-radius:14px; color:#1b2e47; box-shadow:0 14px 60px #13254535; }
+#exam-dialog::backdrop { background:#12264166; }
+#exam-dialog h2 { font-size:22px; margin:0 0 18px; }
+#exam-form div { display:grid; grid-template-columns:1.6fr 1fr; gap:12px; }
+#exam-form label { display:block; font-size:14px; margin-bottom:14px; min-width:0; }
+#exam-form input,#exam-form button { border:1px solid #cdd7e4; padding:8px 12px; border-radius:6px; }
+#exam-form input { display:block; width:100%; min-width:0; margin-top:5px; font-size:16px; }
+#exam-info,#book-empty { color:#576a83; font-size:14px; }
+#exam-form footer { display:flex; justify-content:flex-end; gap:10px; }
+#cancel-exam { background:white; color:inherit; }
+#book-summary:not([hidden]) { display:grid; grid-template-columns:1.6fr 1fr 1fr 1fr; background:#f2f6fc; border-radius:8px; padding:12px 0; margin:14px 0 6px; }
+#book-summary div { display:flex; align-items:center; gap:12px; border-left:1px solid #d8e1ed; padding-inline:20px; }
+#book-summary div:first-child { border:0; }
+#book-summary span { color:#53627a; font-size:13px; }
+#book-summary b { font-size:19px; color:#193864; font-variant-numeric:tabular-nums; }
+#book-progress { height:7px; width:30%; accent-color:#225bb0; }
+.book-status { margin:7px 0; justify-content:space-between; }
+.book-find { display:flex; gap:8px; align-items:center; color:#56647b; padding:5px 10px; border:1px solid #d1dbe9; border-radius:6px; font-size:13px; }
+.book-find input { background:transparent; border:0; outline:none; width:152px; }
+.book-find:focus-within { outline:2px solid #275fb7; }
+#feedback { min-height:0; }
+#book-empty { margin:18px 0; text-align:center; }
+.sheet th { overflow-wrap:anywhere; }
+.result { grid-template-columns:minmax(80px,23%) 1fr minmax(76px,auto); overflow-wrap:anywhere; }
+.result-numbers { text-align:right; font-variant-numeric:tabular-nums; }
+.result-numbers small { white-space:nowrap; }
+#report-legend { display:none; }
+@media(max-width:960px){
+    #book-summary div { flex-direction:column; justify-content:space-between; gap:3px; text-align:center; padding-inline:4px; }
+    #book-summary:not([hidden]) { grid-template-columns:repeat(4,1fr); }
+    #book-summary b { font-size:16px; }
+    #book-progress { display:none; }
+}
+@media(max-width:650px){
+    .sheet table { min-width:0; table-layout:fixed; }
+    .sheet :is(td,th):not(:first-child,:last-child,.entry) { display:none; }
+    .sheet :is(td,th).entry { width:36%; padding:0 6px; }
+    .sheet :is(td,th):last-child { width:26%; }
+    .sheet td { overflow-wrap:anywhere; }
+    .sheet input { font-size:16px; padding:0 8px; }
+    .sheet td:first-child small { display:block; font-size:10px; }
+    .book-status { gap:6px; }
+    .book-find,.book-find input { width:100%; }
+    #book-summary span { font-size:12px; }
+    .controls select { width:64%; }
+    #t-panel-book>.book-line:first-child { display:grid; grid-template-columns:auto 1fr; gap:9px 6px; }
+    #t-panel-book>.book-line:first-child #book-course { margin-left:auto; max-width:100%; min-width:0; }
+    #t-panel-book>.book-line:first-child #publish { padding-inline:8px; }
+    #teacher-dashboard .sidebar .nav.flex-column { overflow-x:auto; flex-wrap:nowrap; white-space:nowrap; }
+    body:not(.demo) #teacher-dashboard .sidebar .nav.flex-column { flex-wrap:wrap; }
+    #teacher-dashboard .sidebar .nav-link { flex-shrink:0; }
+    .book-line button { font-size:13px; padding-inline:9px; }
+    #exam-form div { grid-template-columns:1fr; gap:0; }
+}
+@media print {
+    .demo-ribbon,.family-head,#parent-dashboard .info-card,.toast-container,#print-report,.brief .book-line :is(button,label,select) { display:none!important; }
+    #parent-dashboard { max-width:none; color:black; padding:0!important; }
+    #report-legend { display:block; color:#35455c; }
+    .track,.track div { print-color-adjust:exact; }
+    .brief,.result,.family-metrics { break-inside:avoid; }
+}
 :lang(en) .sidebar .nav-link { padding-inline:9px; }
 @media(max-width:760px) {
     .demo-ribbon span { display:none; }
